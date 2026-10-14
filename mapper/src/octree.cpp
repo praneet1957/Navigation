@@ -2,42 +2,34 @@
 #include <algorithm>
 #include <vector>
 
-void Octree::updateAncestors(const std::vector<OctreeNode*>& ancestors) {
-    for (auto it = ancestors.rbegin(); it != ancestors.rend(); ++it) {
-        float log_odds = -100.0f;
-        for (const auto& child : (*it)->children) {
-            log_odds = std::max(log_odds,
-                child ? child->log_odds : 0.0f);
-        }
-        (*it)->log_odds = log_odds;
-    }
-}
 
 bool Octree::update(const VoxelKey& key, const float& log_odds) {
-    Voxel3D current_node_center = map_center_;
-    Voxel3D child_node_center = map_center_;
     OctreeNode* current_node = root_.get();
-    // std::vector<OctreeNode*> ancestors;
+    current_node->center = map_center_;
 
-    for (int child_depth = 1; child_depth <= octree_depth_; ++child_depth) {
-        // ancestors.push_back(current_node);
-        int child_index = getChildIndex(key, current_node_center);
-        
-        if (child_depth < octree_depth_)
-            getChildCenter(current_node_center, child_index, child_depth, child_node_center);
-        
-        auto& child = current_node->children[child_index];
-        if (!child) {
-            child = std::make_unique<OctreeNode>();
-        }
-        current_node = child.get();
-        current_node_center = child_node_center;
+    recursiveUpdate(key,current_node,log_odds,0);
+    return true;
+}
 
+float Octree::recursiveUpdate(const VoxelKey& key, OctreeNode* curr_node, const float& log_odds, int depth){
+    if (depth == octree_depth_){
+        curr_node->log_odds += log_odds;
+        return curr_node->log_odds;
     }
 
-    current_node->log_odds += log_odds;
-    // updateAncestors(ancestors);
-    return true;
+    int child_index = getChildIndex(key, curr_node->center);
+    auto& child_node = curr_node->children[child_index];
+    if (!child_node) {
+        child_node = std::make_unique<OctreeNode>();
+        if (depth + 1 < octree_depth_) {
+            getChildCenter(curr_node->center, child_index,
+                           depth + 1, child_node->center);
+        }
+    }
+
+    curr_node->log_odds += (recursiveUpdate(key, child_node.get(), log_odds, depth+1) - curr_node->log_odds)/8;
+    return curr_node->log_odds ;
+
 }
 
 OctreeNode* Octree::getNode(const VoxelKey& key, const int target_depth) {

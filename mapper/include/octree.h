@@ -11,6 +11,7 @@
 
 struct OctreeNode {
     std::array<std::unique_ptr<OctreeNode>, 8> children;
+    Voxel3D center;
     float log_odds = 0.0f;
 };
 
@@ -61,13 +62,14 @@ class Octree{
         }
 
         void getChildCenter(const Voxel3D& current_node_center,const int child_index,const int child_depth, Voxel3D& child_center) {
-            int half_size = std::pow(2 , octree_depth_ - 1 - child_depth);
+            const int half_size = 1 << (octree_depth_ - 1 - child_depth);
             child_center.x() = current_node_center.x() + ((child_index & 4) ? half_size : -half_size);
             child_center.y() = current_node_center.y() + ((child_index & 2) ? half_size : -half_size);
             child_center.z() = current_node_center.z() + ((child_index & 1) ? half_size : -half_size);
         }
 
-        void updateAncestors(const std::vector<OctreeNode*>& ancestors);
+        float recursiveUpdate(const VoxelKey& key, OctreeNode* curr_node, const float& log_odds, int depth);
+
 
 };
 
