@@ -11,10 +11,14 @@ CastRay::CastRay(){
 
 void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endpoint, VoxelKeySet& unoccupied, VoxelKeySet& occupied){
     Vec3D direction =  static_cast<Vec3D>(measured_endpoint - sensor_origin);
+    const bool endpoint_in_range = direction.norm() < range_;
+    const int dx =  step_.x() * sign(direction.x());
+    const int dy = step_.y() * sign(direction.y());
+    const int dz =  step_.z() * sign(direction.z());
     Vec3D tMax, tDelta;
     Point3D curr_pos;
     VoxelKey startKey, endKey, currKey;
-    float x, y, z;
+    int x, y, z;
     bool run_traversal = true;
     startKey.worldToVoxelKey(sensor_origin, resolution_);
     endKey.worldToVoxelKey(measured_endpoint, resolution_);
@@ -33,13 +37,13 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
     tMax.y() = direction.y() == 0 ? inf : (resolution_/2 - sign(direction.y())*(sensor_origin.y() - curr_pos.y()))/direction.y()*sign(direction.y());
     tMax.z() = direction.z() == 0 ? inf : (resolution_/2 - sign(direction.z())*(sensor_origin.z() - curr_pos.z()))/direction.z()*sign(direction.z());
 
-    x = sensor_origin.x();
-    y = sensor_origin.y();
-    z = sensor_origin.z();
+    x = startKey.getX();
+    y = startKey.getY();
+    z = startKey.getZ();
 
     if (startKey == endKey) {
         run_traversal = false;
-        if ((measured_endpoint - sensor_origin).norm() <  range_) {
+        if (endpoint_in_range) {
             occupied.insert(endKey);
         } else {
             unoccupied.insert(endKey);
@@ -51,37 +55,41 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
     while(run_traversal){
         if(tMax.x() < tMax.y()){
             if(tMax.x() < tMax.z()){
-                x = x + resolution_*step_.x()*sign(direction.x());
+                x += dx;
                 tMax.x() += tDelta.x(); 
             } else {
-                z = z + resolution_*step_.z()*sign(direction.z());
+                z += dz;
                 tMax.z() += tDelta.z();
             }
         } else {
             if(tMax.y() < tMax.z()){
-                y = y + resolution_*step_.y()*sign(direction.y());
+                y += dy;
                 tMax.y() += tDelta.y(); 
             } else {
-                z = z + resolution_*step_.z()*sign(direction.z());
+                z += dz;
                 tMax.z() += tDelta.z();
             }
         }
 
-        currKey.worldToVoxelKey(x, y, z, resolution_);
-        bool outside = (abs(x) > map_bounds_.x() || abs(y) > map_bounds_.y() || abs(z) > map_bounds_.z() || (measured_endpoint - sensor_origin).norm() > range_);
-        if (currKey == endKey) {
+        // currKey.worldToVoxelKey(x, y, z, resolution_);
+        const bool outside =
+            // std::abs(x) > map_bounds_.x() ||
+            // std::abs(y) > map_bounds_.y() ||
+            // std::abs(z) > map_bounds_.z() ||
+            !endpoint_in_range;
+        if (x == endKey.getX() && y == endKey.getY() && z == endKey.getZ()) {
             run_traversal = false;
-            if ((measured_endpoint - sensor_origin).norm() < range_) {
-                occupied.insert(currKey);
+            if (endpoint_in_range) {
+                occupied.insert(endKey);
             } else {
-                unoccupied.insert(currKey);
+                unoccupied.insert(endKey);
             }
         } else if (outside) {
+            VoxelKey key(x,y,z);
             run_traversal = false;
-            unoccupied.insert(currKey);
+            unoccupied.insert(key);
         } else {
-            VoxelKey key;
-            key.worldToVoxelKey(x, y, z, resolution_);
+            VoxelKey key(x,y,z);
             unoccupied.insert(key);
         }   
     }
