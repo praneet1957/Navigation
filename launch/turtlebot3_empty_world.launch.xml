@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<launch>
+  <let name="lidar_rviz_config" value="$(dirname)/../rviz/lidar3d.rviz"/>
+  <!-- Spawn Waffle Pi with a 3D LiDAR and its standard sensors in the supplied empty Gazebo world. -->
+  <arg name="x_pose" default="0.0" description="Initial robot x position in metres"/>
+  <arg name="y_pose" default="0.0" description="Initial robot y position in metres"/>
+
+  <arg name="z_pose" default="0.01"/>
+  <arg name="gui" default="true" description="Open the Gazebo GUI"/>
+  <arg name="rviz" default="true" description="Open RViz with the 3D LiDAR display"/>
+  <arg name="world" default="$(find-pkg-share turtlebot3_gazebo)/worlds/empty_world.world" description="Gazebo world file"/>
+
+  <include file="$(dirname)/turtlebot3_lidar3d.launch.xml">
+    <arg name="world" value="$(var world)"/>
+    <arg name="gui" value="$(var gui)"/>
+    <arg name="x_pose" value="$(var x_pose)"/>
+    <arg name="y_pose" value="$(var y_pose)"/>
+    <arg name="z_pose" value="$(var z_pose)"/>
+  </include>
+  <node if="$(var rviz)" pkg="rviz2" exec="rviz2" name="rviz2"
+        args="-d $(var lidar_rviz_config)" output="screen">
+    <param name="use_sim_time" value="true"/>
+  </node>
+</launch>

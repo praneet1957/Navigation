@@ -1,0 +1,98 @@
+cmake_minimum_required(VERSION 3.11)
+project(mapper)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(voxel_key src/VoxelKey.cpp)
+target_include_directories(voxel_key PUBLIC include)
+target_link_libraries(voxel_key PUBLIC utilities parameters)
+
+add_library(cast_ray src/castRay.cpp)
+target_include_directories(cast_ray PUBLIC include voxel_key)
+target_link_libraries(cast_ray PUBLIC utilities parameters)
+
+add_library(octree src/octree.cpp)
+target_include_directories(octree PRIVATE include voxel_key)
+target_link_libraries(octree PUBLIC utilities parameters voxel_key)
+
+add_library(mapper src/occupancyMap.cpp)
+target_include_directories(mapper PRIVATE include cast_ray octree voxel_key)
+target_link_libraries(mapper PUBLIC utilities parameters cast_ray octree)
+
+include(CTest)
+
+find_package(Eigen3 REQUIRED)
+find_package(yaml-cpp REQUIRED)
+
+add_executable(voxel_key_tests tests/voxel_key_tests.cpp src/VoxelKey.cpp)
+target_include_directories(voxel_key_tests PRIVATE
+    include
+    ../utilities/include
+    ../parameters/include)
+if(TARGET yaml-cpp::yaml-cpp)
+    target_link_libraries(voxel_key_tests PRIVATE
+        utilities Eigen3::Eigen yaml-cpp::yaml-cpp)
+else()
+    target_link_libraries(voxel_key_tests PRIVATE utilities Eigen3::Eigen yaml-cpp)
+endif()
+
+foreach(test_case constructors conversion boundaries centers round_trip)
+    add_test(NAME voxel_key_${test_case} COMMAND voxel_key_tests ${test_case})
+endforeach()
+
+
+
+add_executable(cast_ray_tests
+    tests/cast_ray_tests.cpp src/castRay.cpp src/VoxelKey.cpp)
+target_include_directories(cast_ray_tests PRIVATE
+    include ../utilities/include ../parameters/include)
+if(TARGET yaml-cpp::yaml-cpp)
+    target_link_libraries(cast_ray_tests PRIVATE
+        utilities Eigen3::Eigen yaml-cpp::yaml-cpp)
+else()
+    target_link_libraries(cast_ray_tests PRIVATE utilities Eigen3::Eigen yaml-cpp)
+endif()
+foreach(test_case positive_x positive_y positive_z negative_x negative_y negative_z
+                    same_voxel zero_length boundary_start oblique negative_boundary negative_oblique)
+    add_test(NAME cast_ray_${test_case} COMMAND cast_ray_tests ${test_case})
+    set_tests_properties(cast_ray_${test_case} PROPERTIES TIMEOUT 1)
+endforeach()
+
+add_executable(octree_tests
+    tests/octree_tests.cpp src/octree.cpp src/VoxelKey.cpp)
+target_include_directories(octree_tests PRIVATE
+    include ../utilities/include ../parameters/include)
+if(TARGET yaml-cpp::yaml-cpp)
+    target_link_libraries(octree_tests PRIVATE
+        utilities Eigen3::Eigen yaml-cpp::yaml-cpp)
+else()
+    target_link_libraries(octree_tests PRIVATE utilities Eigen3::Eigen yaml-cpp)
+endif()
+
+foreach(test_case empty neighbors octants ancestors free_children)
+    add_test(NAME octree_${test_case}
+                COMMAND octree_tests ${test_case})
+    set_tests_properties(octree_${test_case} PROPERTIES TIMEOUT 5)
+endforeach()
+
+option(BUILD_OCTOMAP_BENCHMARK "Build comparison with OctoMap" OFF)
+if(BUILD_OCTOMAP_BENCHMARK)
+    find_package(octomap REQUIRED CONFIG)
+    find_package(ament_cmake REQUIRED)
+    find_package(rclcpp REQUIRED)
+    find_package(sensor_msgs REQUIRED)
+    find_package(nav_msgs REQUIRED)
+    add_executable(octomap_live_benchmark benchmarks/octomap_live_benchmark.cpp)
+    target_include_directories(octomap_live_benchmark PRIVATE
+        include ${OCTOMAP_INCLUDE_DIRS})
+    target_link_libraries(octomap_live_benchmark PRIVATE
+        octree cast_ray voxel_key utilities parameters ${OCTOMAP_LIBRARIES})
+    ament_target_dependencies(octomap_live_benchmark PUBLIC rclcpp sensor_msgs nav_msgs)
+    add_executable(octomap_benchmark benchmarks/octomap_benchmark.cpp)
+    target_include_directories(octomap_benchmark PRIVATE
+        include ${OCTOMAP_INCLUDE_DIRS})
+    target_link_libraries(octomap_benchmark PRIVATE
+        mapper octree voxel_key ${OCTOMAP_LIBRARIES})
+endif()

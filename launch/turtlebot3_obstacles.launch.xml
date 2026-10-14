@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<launch>
+  <arg name="gui" default="true"/>
+  <arg name="rviz" default="true"/>
+  <arg name="x_pose" default="-2.0"/>
+  <arg name="y_pose" default="-0.5"/>
+  <include file="$(dirname)/turtlebot3_empty_world.launch.xml">
+    <arg name="world" value="$(find-pkg-share turtlebot3_gazebo)/worlds/turtlebot3_world.world"/>
+    <arg name="gui" value="$(var gui)"/>
+    <arg name="rviz" value="$(var rviz)"/>
+    <arg name="x_pose" value="$(var x_pose)"/>
+    <arg name="y_pose" value="$(var y_pose)"/>
+  </include>
+</launch>

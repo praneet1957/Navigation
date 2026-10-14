@@ -1,0 +1,68 @@
+#include "comm.h"
+
+std::shared_ptr<Comm> Comm::comm_instance_ = nullptr;
+
+
+Comm::Comm() : rclcpp::Node("comm") {
+    init();
+}
+
+void Comm::init() {
+    parameters_ = Parameter::getInstance();
+    startSubscriptions();
+}
+
+void Comm::startSubscriptions() {
+    pointcloud_sub_ = create_subscription<sensor_msgs::msg::PointCloud2>(
+        parameters_->getPointCloudTopic(), rclcpp::SensorDataQoS(),
+        [this](sensor_msgs::msg::PointCloud2::ConstSharedPtr cloud) {
+            pointCloudCallback(cloud);
+        });
+
+    odometry_sub_ = create_subscription<nav_msgs::msg::Odometry>( parameters_->getOdometryTopic(), rclcpp::SensorDataQoS(),
+        [this](nav_msgs::msg::Odometry::ConstSharedPtr odom) {
+            odometryCallback(odom);
+        });
+
+    imu_sub_ = create_subscription<sensor_msgs::msg::Imu>( parameters_->getIMUTopic(), rclcpp::SensorDataQoS(),
+        [this](sensor_msgs::msg::Imu::ConstSharedPtr imu) {
+            imuCallback(imu);
+        });
+}
+
+void Comm::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSharedPtr cloud) {
+    // Preserve the sensor frame, timestamp, fields and invalid returns.
+    // The mapper must reject non-finite XYZ coordinates before integration.
+    std::lock_guard<std::mutex> lock(pointcloud_mutex_);
+    pointcloud_ = cloud;
+    // std::cout << "Received point cloud with " << cloud->width * cloud->height << " points." << std::endl;
+}
+
+void Comm::odometryCallback(nav_msgs::msg::Odometry::ConstSharedPtr odom) {
+    // Implement odometry callback logic here
+    std::lock_guard<std::mutex> lock(odometry_mutex_);
+    odometry_ = odom;
+    // std::cout << "Received odometry with position: (" << odom->pose.pose.position.x << ", "
+            //   << odom->pose.pose.position.y << ", " << odom->pose.pose.position.z << ")" << std::endl;
+}
+
+
+void Comm::imuCallback(sensor_msgs::msg::Imu::ConstSharedPtr imu) {
+    // Implement IMU callback logic here
+    std::lock_guard<std::mutex> lock(imu_mutex_);
+    imu_ = imu;
+    // std::cout << "Received IMU with orientation: (" << imu->orientation.x << ", "
+            //   << imu->orientation.y << ", " << imu->orientation.z << ", "
+            //   << imu->orientation.w << ")" << std::endl;
+}
+
+sensor_msgs::msg::PointCloud2::ConstSharedPtr Comm::getPointCloud() const {
+    std::lock_guard<std::mutex> lock(pointcloud_mutex_);
+    return pointcloud_;
+}
+
+nav_msgs::msg::Odometry::ConstSharedPtr Comm::getOdometry() const {
+    std::lock_guard<std::mutex> lock(odometry_mutex_);
+    return odometry_;
+}
+

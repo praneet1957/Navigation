@@ -1,0 +1,57 @@
+#ifndef COMM_H
+#define COMM_H
+
+#include <string>
+#include <memory>
+#include <mutex>
+
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include "parameters.h"
+#include "utilities.h"
+
+class Comm : public rclcpp::Node {
+public:
+    Comm();  
+
+    ~Comm() override = default;
+
+    void startSubscriptions();
+    
+    static std::shared_ptr<Comm> getInstance() {
+        if (!comm_instance_) {
+            comm_instance_ = std::make_shared<Comm>();
+        }
+        return comm_instance_;
+    }
+
+    sensor_msgs::msg::PointCloud2::ConstSharedPtr getPointCloud() const;
+
+    nav_msgs::msg::Odometry::ConstSharedPtr getOdometry() const;
+
+private:
+    rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr pointcloud_sub_;
+    rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometry_sub_;
+    rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_sub_;
+
+    mutable std::mutex pointcloud_mutex_;
+    mutable std::mutex odometry_mutex_;
+    mutable std::mutex imu_mutex_;
+    sensor_msgs::msg::PointCloud2::ConstSharedPtr pointcloud_;
+    nav_msgs::msg::Odometry::ConstSharedPtr odometry_;
+    sensor_msgs::msg::Imu::ConstSharedPtr imu_;
+    std::shared_ptr<Parameter> parameters_;
+    static std::shared_ptr<Comm> comm_instance_;
+
+    void init();
+
+    void pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSharedPtr cloud);
+
+    void odometryCallback(nav_msgs::msg::Odometry::ConstSharedPtr odom);
+
+    void imuCallback(sensor_msgs::msg::Imu::ConstSharedPtr imu);
+};
+
+#endif 

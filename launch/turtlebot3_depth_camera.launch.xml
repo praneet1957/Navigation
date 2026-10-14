@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<launch>
+  <let name="depth_model" value="$(dirname)/../models/turtlebot3_waffle_pi_depth.sdf"/>
+  <arg name="x_pose" default="0.0"/>
+  <arg name="y_pose" default="0.0"/>
+  <arg name="gui" default="true"/>
+  <set_env name="TURTLEBOT3_MODEL" value="waffle_pi"/>
+  <set_env name="GZ_SIM_RESOURCE_PATH" value="$(find-pkg-share turtlebot3_gazebo)/models:$(env GZ_SIM_RESOURCE_PATH '')"/>
+
+  <include file="$(find-pkg-share ros_gz_sim)/launch/gz_sim.launch.py">
+    <arg name="gz_args" value="-r -s --headless-rendering $(find-pkg-share turtlebot3_gazebo)/worlds/empty_world.world"/>
+    <arg name="on_exit_shutdown" value="true"/>
+  </include>
+  <include if="$(var gui)" file="$(find-pkg-share ros_gz_sim)/launch/gz_sim.launch.py">
+    <arg name="gz_args" value="-g"/>
+  </include>
+  <include file="$(find-pkg-share turtlebot3_gazebo)/launch/robot_state_publisher.launch.py">
+    <arg name="use_sim_time" value="true"/>
+  </include>
+
+  <node pkg="ros_gz_sim" exec="create" name="spawn_depth_robot"
+        args="-name waffle_pi -file $(var depth_model) -x $(var x_pose) -y $(var y_pose) -z 0.01" output="screen"/>
+  <node pkg="ros_gz_bridge" exec="parameter_bridge" name="robot_bridge" output="screen">
+    <param name="config_file" value="$(find-pkg-share turtlebot3_gazebo)/params/turtlebot3_waffle_pi_bridge.yaml"/>
+  </node>
+  <node pkg="ros_gz_bridge" exec="parameter_bridge" name="depth_bridge" output="screen"
+        args="/depth_camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked /depth_camera@sensor_msgs/msg/Image[gz.msgs.Image /depth_camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo"/>
+  <node pkg="ros_gz_image" exec="image_bridge" name="rgb_bridge" args="/camera/image_raw"/>
+</launch>
