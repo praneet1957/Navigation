@@ -7,6 +7,8 @@ CastRay::CastRay(){
     range_      = params_->getRange();
     step_       = params_->getStep();
     map_bounds_ = params_->getMapBounds();
+    octree_depth_ = params_->getOctreeDepth();
+    max_voxel_length_ = std::pow(2,octree_depth_-1);
 }
 
 void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endpoint, VoxelKeySet& unoccupied, VoxelKeySet& occupied){
@@ -71,11 +73,10 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
             }
         }
 
-        // currKey.worldToVoxelKey(x, y, z, resolution_);
         const bool outside =
-            // std::abs(x) > map_bounds_.x() ||
-            // std::abs(y) > map_bounds_.y() ||
-            // std::abs(z) > map_bounds_.z() ||
+            std::abs(x) > max_voxel_length_ ||
+            std::abs(y) > max_voxel_length_ ||
+            std::abs(z) > max_voxel_length_ ||
             !endpoint_in_range;
         if (x == endKey.getX() && y == endKey.getY() && z == endKey.getZ()) {
             run_traversal = false;
