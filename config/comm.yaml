@@ -31,4 +31,5 @@ navigation:
   mapper_period_ms: 500
 
 visualizer:
+  period_ms: 2000 # Publish markers at 0.5 Hz, independently of mapping.
   history_depth: 1

@@ -10,6 +10,8 @@
 #include <thread>
 #include <atomic>
 #include <chrono>
+#include <mutex>
+#include <condition_variable>
 
 
 class Navigator {
@@ -28,6 +30,15 @@ class Navigator {
         std::shared_ptr<OccupancyMap> occupancy_map_;
         std::unique_ptr<OctreeVisualizer> visualizer_;
         std::thread mapper_thread_;
+        std::thread visualizer_thread_;
+        std::mutex map_mutex_;
+        std_msgs::msg::Header map_header_;
+        bool map_ready_ = false;
+        std::mutex stop_mutex_;
+        std::condition_variable stop_cv_;
+
+        void runVisualizer();
+        bool waitForStop(int period_ms);
         Voxel3D map_center_;
         float resolution_;
         float range_;

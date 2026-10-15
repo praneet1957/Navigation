@@ -20,6 +20,10 @@ public:
     std::size_t publish(const Octree& octree,
                         const std_msgs::msg::Header& header);
 
+    // Publish an immutable snapshot without accessing the live octree.
+    std::size_t publish(const std::vector<OctreeLeaf>& leaves,
+                        const std_msgs::msg::Header& header);
+
 private:
     float resolution_;
     rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr occupied_publisher_;

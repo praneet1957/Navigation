@@ -42,11 +42,16 @@ OctreeVisualizer::OctreeVisualizer(
 std::size_t OctreeVisualizer::publish(
     const Octree& octree, const std_msgs::msg::Header& header) {
     octree.getLeaves(leaves_);
+    return publish(leaves_, header);
+}
+
+std::size_t OctreeVisualizer::publish(
+    const std::vector<OctreeLeaf>& leaves, const std_msgs::msg::Header& header) {
 
     occupied_marker_.points.clear();
     free_marker_.points.clear();
 
-    for (const auto& leaf : leaves_) {
+    for (const auto& leaf : leaves) {
         auto& marker = leaf.log_odds > 0.0f
             ? occupied_marker_ : free_marker_;
 
@@ -69,5 +74,5 @@ std::size_t OctreeVisualizer::publish(
 
     occupied_publisher_->publish(occupied_marker_);
     free_publisher_->publish(free_marker_);
-    return leaves_.size();
+    return leaves.size();
 }

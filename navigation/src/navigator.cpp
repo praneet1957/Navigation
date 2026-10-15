@@ -14,12 +14,63 @@ Navigator::Navigator() {
     
     flg_run_mapper_ = true;
     mapper_thread_ = std::thread(&Navigator::runMapper, this);
+    try {
+        visualizer_thread_ = std::thread(&Navigator::runVisualizer, this);
+    } catch (...) {
+        {
+            std::lock_guard<std::mutex> lock(stop_mutex_);
+            flg_run_mapper_.store(false);
+        }
+        stop_cv_.notify_all();
+        mapper_thread_.join();
+        throw;
+    }
 }
 
 Navigator::~Navigator() {
-    flg_run_mapper_.store(false);
+    {
+        std::lock_guard<std::mutex> lock(stop_mutex_);
+        flg_run_mapper_.store(false);
+    }
+    stop_cv_.notify_all();
     if (mapper_thread_.joinable()) {
         mapper_thread_.join();
+    }
+    if (visualizer_thread_.joinable()) {
+        visualizer_thread_.join();
+    }
+}
+
+bool Navigator::waitForStop(int period_ms) {
+    std::unique_lock<std::mutex> lock(stop_mutex_);
+    return stop_cv_.wait_for(lock, std::chrono::milliseconds(period_ms),
+                            [this] { return !flg_run_mapper_.load(); });
+}
+
+void Navigator::runVisualizer() {
+    std::vector<OctreeLeaf> leaves;
+    while (!waitForStop(params_->getVisualizerPeriodMs())) {
+        try {
+            std_msgs::msg::Header header;
+            {
+                std::lock_guard<std::mutex> lock(map_mutex_);
+                if (!map_ready_) {
+                    continue;
+                }
+                occupancy_map_->getOctree().getLeaves(leaves);
+                header = map_header_;
+            }
+            const auto voxel_count = visualizer_->publish(leaves, header);
+            RCLCPP_INFO_THROTTLE(
+                comm_->get_logger(), *comm_->get_clock(), 5000,
+                "Published %zu octree voxels", voxel_count);
+        } catch (const std::exception& e) {
+            RCLCPP_WARN_THROTTLE(comm_->get_logger(), *comm_->get_clock(), 5000,
+                                 "Visualization update failed: %s", e.what());
+        } catch (...) {
+            RCLCPP_WARN_THROTTLE(comm_->get_logger(), *comm_->get_clock(), 5000,
+                                 "Visualization update failed with an unknown error");
+        }
     }
 }
 
@@ -31,8 +82,9 @@ void Navigator::runMapper() {
     while (flg_run_mapper_.load()) {
         try {
 
-            std::this_thread::sleep_for(
-                std::chrono::milliseconds(params_->getMapperPeriodMs()));
+            if (waitForStop(params_->getMapperPeriodMs())) {
+                break;
+            }
 
             auto odometry = comm_->getOdometry();
             auto pointcloud = comm_->getPointCloud();
@@ -64,19 +116,16 @@ void Navigator::runMapper() {
                 continue;
             }
             
-            profiler_->start("processPointCloud");
-            occupancy_map_->processPointCloud(points, world_T_lidar);
-            profiler_->stop("processPointCloud");
-
-            std_msgs::msg::Header map_header;
-            map_header.stamp = pointcloud->header.stamp;
-            map_header.frame_id = odometry->header.frame_id;
-            const std::size_t voxel_count =
-                visualizer_->publish(occupancy_map_->getOctree(), map_header);
-            RCLCPP_INFO_THROTTLE(
-                comm_->get_logger(), *comm_->get_clock(), 5000,
-                "Published %zu octree voxels from %zu input points",
-                voxel_count, points.size());
+            {
+                std::lock_guard<std::mutex> lock(map_mutex_);
+                map_ready_ = false;
+                profiler_->start("processPointCloud");
+                occupancy_map_->processPointCloud(points, world_T_lidar);
+                profiler_->stop("processPointCloud");
+                map_header_.stamp = pointcloud->header.stamp;
+                map_header_.frame_id = odometry->header.frame_id;
+                map_ready_ = true;
+            }
         } catch (const std::exception& e) {
             RCLCPP_WARN_THROTTLE(comm_->get_logger(), *comm_->get_clock(), 5000,
                                  "Mapping update failed: %s", e.what());

@@ -91,6 +91,11 @@ void Parameter::loadFromYAML(const std::string& filename) {
             throw std::runtime_error("Mapper period must be positive");
         }
 
+        visualizer_period_ms_ = config["visualizer"]["period_ms"].as<int>(2000);
+        if (visualizer_period_ms_ <= 0) {
+            throw std::runtime_error("Visualizer period must be positive");
+        }
+
         visualizer_history_depth_ = config["visualizer"]["history_depth"].as<int>();
         if (visualizer_history_depth_ <= 0) {
             throw std::runtime_error("Visualizer history depth must be positive");

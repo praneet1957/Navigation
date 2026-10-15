@@ -46,6 +46,8 @@ class Parameter {
 
         int getMapperPeriodMs() const { return mapper_period_ms_; }
 
+        int getVisualizerPeriodMs() const { return visualizer_period_ms_; }
+
         int getVisualizerHistoryDepth() const { return visualizer_history_depth_; }
 
 
@@ -67,6 +69,7 @@ class Parameter {
         Transformation robot_T_lidar_;
         int mapper_period_ms_;
         int visualizer_history_depth_;
+        int visualizer_period_ms_ = 2000;
 
         void loadParameters();
 
