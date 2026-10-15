@@ -14,6 +14,7 @@ CastRay::CastRay(){
 void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endpoint, VoxelKeySet& unoccupied, VoxelKeySet& occupied){
     Vec3D direction =  static_cast<Vec3D>(measured_endpoint - sensor_origin);
     const bool endpoint_in_range = direction.norm() < range_;
+    const bool endpoint_in_map = std::abs(measured_endpoint.x()) < map_bounds_.x() && std::abs(measured_endpoint.y()) < map_bounds_.y() && std::abs(measured_endpoint.z()) < map_bounds_.z() ; 
     const int dx =  step_.x() * sign(direction.x());
     const int dy = step_.y() * sign(direction.y());
     const int dz =  step_.z() * sign(direction.z());
@@ -53,6 +54,8 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
         return;
     }
     unoccupied.insert(startKey);
+    const bool outside =
+            !endpoint_in_range || !endpoint_in_map;
 
     while(run_traversal){
         if(tMax.x() < tMax.y()){
@@ -73,11 +76,6 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
             }
         }
 
-        const bool outside =
-            std::abs(x) > max_voxel_length_ ||
-            std::abs(y) > max_voxel_length_ ||
-            std::abs(z) > max_voxel_length_ ||
-            !endpoint_in_range;
         if (x == endKey.getX() && y == endKey.getY() && z == endKey.getZ()) {
             run_traversal = false;
             if (endpoint_in_range) {
