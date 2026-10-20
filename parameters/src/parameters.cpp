@@ -71,6 +71,19 @@ void Parameter::loadFromYAML(const std::string& filename) {
         log_odds_free_ = occupancy["log_odds_free"].as<float>();
         log_odds_occupied_ = occupancy["log_odds_occupied"].as<float>();
 
+        const auto elevation = config["elevation"];
+        if (elevation) {
+            mahalonobis_distance_threshold_ =
+                elevation["mahalanobis_distance_threshold"].as<float>(2.5f);
+            point_variance_scan_ = elevation["point_variance_scan"].as<float>(9.0e-6f);
+            multi_height_noise_ = elevation["multi_height_noise"].as<float>(9.0e-7f);
+        }
+        if (!std::isfinite(mahalonobis_distance_threshold_) || mahalonobis_distance_threshold_ <= 0.0f ||
+            !std::isfinite(point_variance_scan_) || point_variance_scan_ <= 0.0f ||
+            !std::isfinite(multi_height_noise_) || multi_height_noise_ < 0.0f) {
+            throw std::runtime_error("Invalid elevation settings in YAML");
+        }
+
         const auto& sensor = config["sensor"];
         const auto translation = sensor["robot_to_lidar_translation_m"].as<std::vector<float>>();
         const auto rotation = sensor["robot_to_lidar_rpy_rad"].as<std::vector<float>>();
@@ -84,6 +97,12 @@ void Parameter::loadFromYAML(const std::string& filename) {
         robot_T_lidar_.block<3, 3>(0, 0) = (yaw * pitch * roll).toRotationMatrix();
         robot_T_lidar_.block<3, 1>(0, 3) =
             Vec3D(translation[0], translation[1], translation[2]);
+
+        const auto robot = config["robot"];
+        robot_height_ = robot ? robot["height_m"].as<float>(0.0f) : 0.0f;
+        if (!std::isfinite(robot_height_) || robot_height_ < 0.0f) {
+            throw std::runtime_error("Robot height must be finite and non-negative");
+        }
 
         const auto& navigation = config["navigation"];
         mapper_period_ms_ = navigation["mapper_period_ms"].as<int>();

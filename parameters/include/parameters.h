@@ -34,6 +34,17 @@ class Parameter {
 
         int getOctreeDepth() const { return octree_depth_; }
 
+        // Full octree width in voxels (per axis).
+        int getMapSizeInVoxels() const { return 1 << octree_depth_; }
+
+        float getMahalonobisDistanceThreshold() const { return mahalonobis_distance_threshold_; }
+
+        float getPointVarianceScan() const { return point_variance_scan_; }
+
+        float getMultiHeightNoise() const { return multi_height_noise_; }
+
+        float getRobotHeight() const { return robot_height_; }
+
         Voxel3D getMapCenterInVoxels() const { return map_center_; }
 
         Vec3D getMapBounds() const { return map_bounds_; }
@@ -70,6 +81,12 @@ class Parameter {
         int mapper_period_ms_;
         int visualizer_history_depth_;
         int visualizer_period_ms_ = 2000;
+
+        float mahalonobis_distance_threshold_ = 2.5f;
+        float point_variance_scan_ = 9.0e-6f;
+        float multi_height_noise_ = 9.0e-7f;
+
+        float robot_height_ = 0.0f;
 
         void loadParameters();
 
