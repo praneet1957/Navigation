@@ -6,7 +6,7 @@ VoxelKey::VoxelKey(){
     z_ = 0;
 }
 
-VoxelKey::VoxelKey(int x, int y, int z){
+VoxelKey::VoxelKey(VoxelIndex x, VoxelIndex y, VoxelIndex z){
     x_ = x;
     y_ = y;
     z_ = z;

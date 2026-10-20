@@ -13,26 +13,26 @@
 class VoxelKey {
     public:
         VoxelKey();
-        VoxelKey(int x, int y, int z);
+        VoxelKey(VoxelIndex x, VoxelIndex y, VoxelIndex z);
 
-        int getX() const { return x_; }
-        int getY() const { return y_; }
-        int getZ() const { return z_; }
+        VoxelIndex getX() const { return x_; }
+        VoxelIndex getY() const { return y_; }
+        VoxelIndex getZ() const { return z_; }
 
         bool operator==(const VoxelKey& other) const {
             return x_ == other.x_ && y_ == other.y_ && z_ == other.z_;
         }
 
         void worldToVoxelKey(const Point3D& p, const float& resolution) {
-            x_ = static_cast<int>(std::floor(p.x() / resolution));
-            y_ = static_cast<int>(std::floor(p.y() / resolution));
-            z_ = static_cast<int>(std::floor(p.z() / resolution));
+            x_ = static_cast<VoxelIndex>(std::floor(p.x() / resolution));
+            y_ = static_cast<VoxelIndex>(std::floor(p.y() / resolution));
+            z_ = static_cast<VoxelIndex>(std::floor(p.z() / resolution));
         }
 
         void worldToVoxelKey(const float& x, const float& y, const float& z, const float& resolution) {
-            x_ = static_cast<int>(std::floor(x / resolution));
-            y_ = static_cast<int>(std::floor(y / resolution));
-            z_ = static_cast<int>(std::floor(z / resolution));
+            x_ = static_cast<VoxelIndex>(std::floor(x / resolution));
+            y_ = static_cast<VoxelIndex>(std::floor(y / resolution));
+            z_ = static_cast<VoxelIndex>(std::floor(z / resolution));
         }
 
         void keyToCenter(Point3D& p, const float& resolution) const {
@@ -45,9 +45,9 @@ class VoxelKey {
 
 
     private:
-        int x_;
-        int y_;
-        int z_;
+        VoxelIndex x_;
+        VoxelIndex y_;
+        VoxelIndex z_;
 };
 
 struct VoxelKeyHash {

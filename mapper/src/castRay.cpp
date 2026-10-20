@@ -16,12 +16,12 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
     const bool endpoint_in_range = direction.norm() < range_;
     const bool endpoint_in_map = std::abs(measured_endpoint.x()) < map_bounds_.x() && std::abs(measured_endpoint.y()) < map_bounds_.y() && std::abs(measured_endpoint.z()) < map_bounds_.z() ; 
     const int dx =  step_.x() * sign(direction.x());
-    const int dy = step_.y() * sign(direction.y());
+    const int dy =  step_.y() * sign(direction.y());
     const int dz =  step_.z() * sign(direction.z());
     Vec3D tMax, tDelta;
     Point3D curr_pos;
     VoxelKey startKey, endKey, currKey;
-    int x, y, z;
+    VoxelIndex x, y, z;
     bool run_traversal = true;
     startKey.worldToVoxelKey(sensor_origin, resolution_);
     endKey.worldToVoxelKey(measured_endpoint, resolution_);

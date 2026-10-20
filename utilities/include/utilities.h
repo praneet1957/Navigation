@@ -15,6 +15,7 @@ using Vec3D = Eigen::Vector3f;
 using Voxel3D = Eigen::Vector3i;
 using Quaternion = Eigen::Quaternionf;
 using Transformation = Eigen::Matrix4f;
+using VoxelIndex = int;
 
 
 inline int sign(float& x) {
