@@ -7,6 +7,7 @@
 #include "VoxelKey.h"
 #include "castRay.h"
 #include "octree.h"
+#include "elevationMap.h"
 
 
 class OccupancyMap {
@@ -32,8 +33,10 @@ class OccupancyMap {
         static std::shared_ptr<OccupancyMap> occupancy_map_;
         Octree octree_;
         CastRay cast_ray_;
+        ElevationMap elevation_map_;
         float log_odds_free_;
         float log_odds_occupied_;
+        float robot_height_;
 
         void transformPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor, std::vector<Point3D>& transformed_points);
 

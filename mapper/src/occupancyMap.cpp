@@ -6,12 +6,14 @@ OccupancyMap::OccupancyMap() {
     params_   = Parameter::getInstance();
     log_odds_free_ = params_->getLogOddsFree();
     log_odds_occupied_ = params_->getLogOddsOccupied();
+    robot_height_ = params_->getRobotHeight();
 }
 
 void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor) {
     VoxelKeySet unoccupied_voxels;
     VoxelKeySet occupied_voxels;
     std::vector<Point3D> transformed_points;
+    std::unordered_map<std::pair<VoxelIndex,VoxelIndex> , float, XYHash> elevation_points;
 
     Point3D sensor_origin = world_T_sensor.block<3, 1>(0, 3); 
     profiler_->start("transformPointCloud");
@@ -25,6 +27,19 @@ void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, co
     for (const auto& point : transformed_points) {
         cast_ray_.castRay(sensor_origin, point,
                           unoccupied_voxels, occupied_voxels);
+        for (const auto& occupied_voxel : occupied_voxels) {
+            const auto voxel2D = std::make_pair(
+                occupied_voxel.getX(), occupied_voxel.getY());
+            
+            if (elevation_points.find(voxel2D) != elevation_points.end()){
+                if (elevation_points[voxel2D] < point.z() && point.z() < robot_height_) elevation_points[voxel2D] = point.z();
+            } else {
+                if (point.z() < robot_height_)
+                    elevation_points[voxel2D] = point.z();
+                else 
+                    elevation_points[voxel2D] = point.z();
+            }
+        }
     }
     profiler_->stop("castRay");
 
@@ -36,6 +51,10 @@ void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, co
     profiler_->start("updateLogLikelihood");
     bool updated = octree_.updateLogLikelihood(unoccupied_voxels, occupied_voxels, log_odds_free_, log_odds_occupied_);
     profiler_->stop("updateLogLikelihood");
+
+    profiler_->start("updateElevationMap");
+    elevation_map_.update_elevation_map(elevation_points);
+    profiler_->stop("updateElevationMap");
 }
 
 
