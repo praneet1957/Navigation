@@ -1,0 +1,19 @@
+# Build outputs
+build/
+install/
+log/
+
+# Compiled files
+*.o
+*.a
+*.so
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*~
+
+# Python cache
+__pycache__/
+*.pyc
