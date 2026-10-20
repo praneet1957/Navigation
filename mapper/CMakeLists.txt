@@ -13,9 +13,13 @@ add_library(cast_ray src/castRay.cpp)
 target_include_directories(cast_ray PUBLIC include voxel_key)
 target_link_libraries(cast_ray PUBLIC utilities parameters)
 
+add_library(elevation_map src/elevationMap.cpp)
+target_include_directories(elevation_map PUBLIC include)
+target_link_libraries(elevation_map PUBLIC utilities parameters)
+
 add_library(octree src/octree.cpp)
 target_include_directories(octree PRIVATE include voxel_key)
-target_link_libraries(octree PUBLIC utilities parameters voxel_key)
+target_link_libraries(octree PUBLIC utilities parameters voxel_key elevation_map)
 
 add_library(mapper src/occupancyMap.cpp)
 target_include_directories(mapper PRIVATE include cast_ray octree voxel_key)
