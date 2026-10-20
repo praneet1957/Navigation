@@ -49,6 +49,7 @@ bool Navigator::waitForStop(int period_ms) {
 
 void Navigator::runVisualizer() {
     std::vector<OctreeLeaf> leaves;
+    std::vector<Point3D> surface_points;
     while (!waitForStop(params_->getVisualizerPeriodMs())) {
         try {
             std_msgs::msg::Header header;
@@ -58,9 +59,11 @@ void Navigator::runVisualizer() {
                     continue;
                 }
                 occupancy_map_->getOctree().getLeaves(leaves);
+                occupancy_map_->getElevationMap().getSurfacePoints(surface_points);
                 header = map_header_;
             }
             const auto voxel_count = visualizer_->publish(leaves, header);
+            visualizer_->publishElevation(surface_points, header);
             RCLCPP_INFO_THROTTLE(
                 comm_->get_logger(), *comm_->get_clock(), 5000,
                 "Published %zu octree voxels", voxel_count);

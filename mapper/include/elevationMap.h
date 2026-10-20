@@ -28,6 +28,9 @@ class ElevationMap{
 
         ~ElevationMap() = default;
 
+        // Caller must synchronize with updates while copying this snapshot.
+        void getSurfacePoints(std::vector<Point3D>& points) const;
+
         // static std::shared_ptr<ElevationMap> getInstance();
 
         void update_elevation(const int x, const int y, const float& measured_height);

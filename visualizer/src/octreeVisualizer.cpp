@@ -28,6 +28,15 @@ OctreeVisualizer::OctreeVisualizer(
         marker->color.a = 1.0f;
     }
 
+    elevation_publisher_ = node.create_publisher<visualization_msgs::msg::Marker>(
+        prefix + "/elevation", qos);
+    elevation_marker_ = occupied_marker_;
+    elevation_marker_.ns = "elevation_surface";
+    elevation_marker_.scale.z = 0.02;
+    elevation_marker_.color.r = 0.2f;
+    elevation_marker_.color.g = 0.85f;
+    elevation_marker_.color.b = 0.3f;
+
     occupied_marker_.ns = "octree_occupied";
     occupied_marker_.color.r = 0.92f;
     occupied_marker_.color.g = 0.28f;
@@ -75,4 +84,23 @@ std::size_t OctreeVisualizer::publish(
     occupied_publisher_->publish(occupied_marker_);
     free_publisher_->publish(free_marker_);
     return leaves.size();
+}
+
+std::size_t OctreeVisualizer::publishElevation(
+    const std::vector<Point3D>& points, const std_msgs::msg::Header& header) {
+    elevation_marker_.header = header;
+    elevation_marker_.points.clear();
+    elevation_marker_.points.reserve(points.size());
+    for (const auto& position : points) {
+        elevation_marker_.points.emplace_back();
+        auto& point = elevation_marker_.points.back();
+        point.x = position.x();
+        point.y = position.y();
+        point.z = position.z();
+    }
+    elevation_marker_.action = elevation_marker_.points.empty()
+        ? visualization_msgs::msg::Marker::DELETE
+        : visualization_msgs::msg::Marker::ADD;
+    elevation_publisher_->publish(elevation_marker_);
+    return elevation_marker_.points.size();
 }

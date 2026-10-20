@@ -24,8 +24,13 @@ public:
     std::size_t publish(const std::vector<OctreeLeaf>& leaves,
                         const std_msgs::msg::Header& header);
 
+    std::size_t publishElevation(const std::vector<Point3D>& points,
+                                 const std_msgs::msg::Header& header);
+
 private:
     float resolution_;
+    rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr elevation_publisher_;
+    visualization_msgs::msg::Marker elevation_marker_;
     rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr occupied_publisher_;
     rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr free_publisher_;
     std::vector<OctreeLeaf> leaves_;

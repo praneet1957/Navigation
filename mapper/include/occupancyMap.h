@@ -18,6 +18,8 @@ class OccupancyMap {
 
         void processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor);
 
+        const ElevationMap& getElevationMap() const { return elevation_map_; }
+
         const Octree& getOctree() const { return octree_; }
 
         static std::shared_ptr<OccupancyMap> getInstance() {

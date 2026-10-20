@@ -27,19 +27,6 @@ void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, co
     for (const auto& point : transformed_points) {
         cast_ray_.castRay(sensor_origin, point,
                           unoccupied_voxels, occupied_voxels);
-        for (const auto& occupied_voxel : occupied_voxels) {
-            const auto voxel2D = std::make_pair(
-                occupied_voxel.getX(), occupied_voxel.getY());
-            
-            if (elevation_points.find(voxel2D) != elevation_points.end()){
-                if (elevation_points[voxel2D] < point.z() && point.z() < robot_height_) elevation_points[voxel2D] = point.z();
-            } else {
-                if (point.z() < robot_height_)
-                    elevation_points[voxel2D] = point.z();
-                else 
-                    elevation_points[voxel2D] = point.z();
-            }
-        }
     }
     profiler_->stop("castRay");
 
@@ -51,6 +38,21 @@ void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, co
     profiler_->start("updateLogLikelihood");
     bool updated = octree_.updateLogLikelihood(unoccupied_voxels, occupied_voxels, log_odds_free_, log_odds_occupied_);
     profiler_->stop("updateLogLikelihood");
+
+    // Aggregate once per scan using each occupied voxel's own height.
+    for (const auto& occupied_voxel : occupied_voxels) {
+        Point3D center;
+        occupied_voxel.keyToCenter(center, params_->getResolution());
+        if (center.z() >= robot_height_) {
+            continue;
+        }
+        const auto voxel2D = std::make_pair(
+            occupied_voxel.getX(), occupied_voxel.getY());
+        auto [it, inserted] = elevation_points.try_emplace(voxel2D, center.z());
+        if (!inserted && center.z() > it->second) {
+            it->second = center.z();
+        }
+    }
 
     profiler_->start("updateElevationMap");
     elevation_map_.update_elevation_map(elevation_points);

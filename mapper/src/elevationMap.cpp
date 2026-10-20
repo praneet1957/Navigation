@@ -49,4 +49,18 @@ void ElevationMap::update_elevation_map(const  std::unordered_map<std::pair<Voxe
 }
 
 
-
+void ElevationMap::getSurfacePoints(std::vector<Point3D>& points) const {
+    points.clear();
+    const float resolution = params_->getResolution();
+    const int offset = map_size_in_voxels_ / 2;
+    for (int x = 0; x < map_size_in_voxels_; ++x) {
+        for (int y = 0; y < map_size_in_voxels_; ++y) {
+            const auto& cell = elevation_[x][y];
+            if (cell.valid && std::isfinite(cell.value)) {
+                points.emplace_back((x - offset + 0.5f) * resolution,
+                                    (y - offset + 0.5f) * resolution,
+                                    cell.value);
+            }
+        }
+    }
+}
