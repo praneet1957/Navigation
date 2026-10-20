@@ -100,3 +100,13 @@ if(BUILD_OCTOMAP_BENCHMARK)
     target_link_libraries(octomap_benchmark PRIVATE
         mapper octree voxel_key ${OCTOMAP_LIBRARIES})
 endif()
+
+add_executable(elevation_map_tests tests/elevation_map_tests.cpp src/elevationMap.cpp)
+target_include_directories(elevation_map_tests PRIVATE
+    include ../utilities/include ../parameters/include)
+if(TARGET yaml-cpp::yaml-cpp)
+    target_link_libraries(elevation_map_tests PRIVATE utilities Eigen3::Eigen yaml-cpp::yaml-cpp)
+else()
+    target_link_libraries(elevation_map_tests PRIVATE utilities Eigen3::Eigen yaml-cpp)
+endif()
+add_test(NAME elevation_map_surface_snapshot COMMAND elevation_map_tests)
