@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.11)
 project(robot_mapping)
 
+set(MAPPER_BACKEND 0)
+if(MAPPER_BACKEND STREQUAL "TSDF_ESDF")
+	set(MAPPER_BACKEND 1)
+endif()
+message(STATUS "Mapper backend: ${MAPPER_BACKEND}")
+
 add_subdirectory(utilities)
 add_subdirectory(parameters)
 add_subdirectory(comm)

@@ -5,8 +5,6 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-
-
 add_library(voxel_key src/VoxelKey.cpp)
 target_include_directories(voxel_key PUBLIC include)
 target_link_libraries(voxel_key PUBLIC utilities parameters)
@@ -24,6 +22,7 @@ target_include_directories(octree PRIVATE include voxel_key)
 target_link_libraries(octree PUBLIC utilities parameters voxel_key elevation_map)
 
 add_library(mapper src/occupancyMap.cpp)
+target_compile_definitions(mapper PUBLIC MAPPER_BACKEND=${MAPPER_BACKEND})
 target_include_directories(mapper PRIVATE include cast_ray octree voxel_key)
 target_link_libraries(mapper PUBLIC utilities parameters cast_ray octree)
 

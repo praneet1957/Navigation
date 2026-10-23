@@ -3,8 +3,13 @@
 Navigator::Navigator() {
     params_ = Parameter::getInstance();
     comm_ = Comm::getInstance();
+#if MAPPER_BACKEND==0
     mapper_ = OccupancyMap::getInstance();
     visualizer_ = std::make_unique<OctreeVisualizer>(*comm_);
+
+#else
+#error "No supported mapper backend selected"
+#endif
 
     map_center_ = params_->getMapCenterInVoxels();
     resolution_ = params_->getResolution();
@@ -47,18 +52,26 @@ bool Navigator::waitForStop(int period_ms) {
 }
 
 void Navigator::runVisualizer() {
+    #if MAPPER_BACKEND == 0
+        const auto occupancy_map = std::dynamic_pointer_cast<OccupancyMap>(mapper_);
+        if (!occupancy_map) {
+            RCLCPP_ERROR(comm_->get_logger(), "Occupancy visualization requires an OccupancyMap");
+            return;
+        }
+    #endif
     std::vector<OctreeLeaf> leaves;
     std::vector<Point3D> surface_points;
     while (!waitForStop(params_->getVisualizerPeriodMs())) {
         try {
             std_msgs::msg::Header header;
+            #if MAPPER_BACKEND == 0
             {
                 std::lock_guard<std::mutex> lock(map_mutex_);
                 if (!map_ready_) {
                     continue;
                 }
-                mapper_->getOctree().getLeaves(leaves);
-                mapper_->getElevationMap().getSurfacePoints(surface_points);
+                occupancy_map->getOctree().getLeaves(leaves);
+                occupancy_map->getElevationMap().getSurfacePoints(surface_points);
                 header = map_header_;
             }
             const auto voxel_count = visualizer_->publish(leaves, header);
@@ -66,6 +79,7 @@ void Navigator::runVisualizer() {
             RCLCPP_INFO_THROTTLE(
                 comm_->get_logger(), *comm_->get_clock(), 5000,
                 "Published %zu octree voxels", voxel_count);
+            #endif
         } catch (const std::exception& e) {
             RCLCPP_WARN_THROTTLE(comm_->get_logger(), *comm_->get_clock(), 5000,
                                  "Visualization update failed: %s", e.what());
