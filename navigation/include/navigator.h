@@ -27,7 +27,7 @@ class Navigator {
         std::shared_ptr<Profiler> profiler_ = Profiler::getInstance();
         std::shared_ptr<Parameter> params_;
         std::shared_ptr<Comm> comm_;
-        std::shared_ptr<OccupancyMap> occupancy_map_;
+        std::shared_ptr<Mapper> mapper_;
         std::unique_ptr<OctreeVisualizer> visualizer_;
         std::thread mapper_thread_;
         std::thread visualizer_thread_;

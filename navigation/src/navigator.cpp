@@ -3,13 +3,12 @@
 Navigator::Navigator() {
     params_ = Parameter::getInstance();
     comm_ = Comm::getInstance();
-    occupancy_map_ = OccupancyMap::getInstance();
+    mapper_ = OccupancyMap::getInstance();
     visualizer_ = std::make_unique<OctreeVisualizer>(*comm_);
 
     map_center_ = params_->getMapCenterInVoxels();
     resolution_ = params_->getResolution();
     range_ = params_->getRange();
-    octree_depth_ = params_->getOctreeDepth();
     robot_T_lidar_ = params_->getRobotToLidarTransform();
     
     flg_run_mapper_ = true;
@@ -58,8 +57,8 @@ void Navigator::runVisualizer() {
                 if (!map_ready_) {
                     continue;
                 }
-                occupancy_map_->getOctree().getLeaves(leaves);
-                occupancy_map_->getElevationMap().getSurfacePoints(surface_points);
+                mapper_->getOctree().getLeaves(leaves);
+                mapper_->getElevationMap().getSurfacePoints(surface_points);
                 header = map_header_;
             }
             const auto voxel_count = visualizer_->publish(leaves, header);
@@ -123,7 +122,7 @@ void Navigator::runMapper() {
                 std::lock_guard<std::mutex> lock(map_mutex_);
                 map_ready_ = false;
                 profiler_->start("processPointCloud");
-                occupancy_map_->processPointCloud(points, world_T_lidar);
+                mapper_->processPointCloud(points, world_T_lidar);
                 profiler_->stop("processPointCloud");
                 map_header_.stamp = pointcloud->header.stamp;
                 map_header_.frame_id = odometry->header.frame_id;

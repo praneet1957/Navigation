@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+
+
 add_library(voxel_key src/VoxelKey.cpp)
 target_include_directories(voxel_key PUBLIC include)
 target_link_libraries(voxel_key PUBLIC utilities parameters)

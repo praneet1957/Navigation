@@ -1,6 +1,6 @@
 #include "occupancyMap.h"
 
-std::shared_ptr<OccupancyMap> OccupancyMap::occupancy_map_ = nullptr;
+std::shared_ptr<Mapper> Mapper::mapper_ = nullptr;
 
 OccupancyMap::OccupancyMap() {
     params_   = Parameter::getInstance();
