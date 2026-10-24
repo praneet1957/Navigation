@@ -40,9 +40,11 @@ class OccupancyMap : public Mapper {
         float log_odds_free_;
         float log_odds_occupied_;
         float robot_height_;
+        float resolution_;
 
         void transformPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor, std::vector<Point3D>& transformed_points);
 
+        void mergePointCloud(const std::vector<Point3D>& point_cloud,std::vector<Point3D>& merged_point_cloud);
 };
 
 

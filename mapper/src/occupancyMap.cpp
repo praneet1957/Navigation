@@ -7,12 +7,14 @@ OccupancyMap::OccupancyMap() {
     log_odds_free_ = params_->getLogOddsFree();
     log_odds_occupied_ = params_->getLogOddsOccupied();
     robot_height_ = params_->getRobotHeight();
+    resolution_ = params_->getResolution();
 }
 
 void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor) {
     VoxelKeySet unoccupied_voxels;
     VoxelKeySet occupied_voxels;
     std::vector<Point3D> transformed_points;
+    std::vector<Point3D> merged_points;
     std::unordered_map<std::pair<VoxelIndex,VoxelIndex> , float, XYHash> elevation_points;
 
     Point3D sensor_origin = world_T_sensor.block<3, 1>(0, 3); 
@@ -23,8 +25,12 @@ void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, co
     unoccupied_voxels.reserve(transformed_points.size());
     occupied_voxels.reserve(transformed_points.size());
 
+    profiler_->start("mergePointCloud");
+    mergePointCloud(transformed_points, merged_points);
+    profiler_->stop("mergePointCloud");
+
     profiler_->start("castRay");
-    for (const auto& point : transformed_points) {
+    for (const auto& point : merged_points) {
         cast_ray_.castRay(sensor_origin, point,
                           unoccupied_voxels, occupied_voxels);
     }
@@ -69,5 +75,29 @@ void OccupancyMap::transformPointCloud(const std::vector<Point3D>& point_cloud, 
 
     for (const auto& point : point_cloud) {
         transformed_points.push_back(static_cast<Point3D>((rotation * point + translation)));
+    }
+}
+
+
+void OccupancyMap::mergePointCloud(const std::vector<Point3D>& point_cloud,std::vector<Point3D>& merged_point_cloud ){
+    std::unordered_map<VoxelKey, Point3D, VoxelKeyHash> avg_pt_cloud;
+    std::unordered_map<VoxelKey, int, VoxelKeyHash> num_visits;
+
+    for (const auto& point : point_cloud){
+        VoxelKey vox_key;
+        vox_key.worldToVoxelKey(point, resolution_);
+        if (avg_pt_cloud.find(vox_key) == avg_pt_cloud.end()){
+            avg_pt_cloud[vox_key] = point;
+            num_visits[vox_key] = 1;
+        } else {
+            avg_pt_cloud[vox_key] = (avg_pt_cloud[vox_key] * num_visits[vox_key] + point)/( num_visits[vox_key] + 1);
+            num_visits[vox_key] += 1;
+        }
+    }
+
+    // convert to vector
+    merged_point_cloud.clear();
+    for(const auto& [vox, pt] : avg_pt_cloud){
+        merged_point_cloud.push_back(pt);
     }
 }
