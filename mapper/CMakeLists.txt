@@ -9,9 +9,14 @@ add_library(voxel_key src/VoxelKey.cpp)
 target_include_directories(voxel_key PUBLIC include)
 target_link_libraries(voxel_key PUBLIC utilities parameters)
 
+add_library(tsdf_voxel src/tsdfVoxel.cpp)
+target_include_directories(tsdf_voxel PUBLIC include)
+target_link_libraries(tsdf_voxel PUBLIC utilities parameters voxel_key)
+
 add_library(cast_ray src/castRay.cpp)
 target_include_directories(cast_ray PUBLIC include voxel_key)
-target_link_libraries(cast_ray PUBLIC utilities parameters)
+target_compile_definitions(cast_ray PUBLIC MAPPER_BACKEND=${MAPPER_BACKEND})
+target_link_libraries(cast_ray PUBLIC utilities parameters voxel_key tsdf_voxel)
 
 add_library(elevation_map src/elevationMap.cpp)
 target_include_directories(elevation_map PUBLIC include)
