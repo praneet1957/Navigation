@@ -9,87 +9,133 @@ CastRay::CastRay(){
     map_bounds_ = params_->getMapBounds();
     octree_depth_ = params_->getOctreeDepth();
     max_voxel_length_ = std::pow(2,octree_depth_-1);
+    #if MAPPER_BACKEND==1
+        truncation_distance_ = params_->getTruncationDistance();
+    #endif
 }
 
-void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endpoint, VoxelKeySet& unoccupied, VoxelKeySet& occupied){
-    Vec3D direction =  static_cast<Vec3D>(measured_endpoint - sensor_origin);
+template<typename VoxelSet>
+void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endpoint, std::unordered_map<std::string, VoxelSet>& voxel_map){
+    Vec3D direction              = static_cast<Vec3D>(measured_endpoint - sensor_origin);
+    const float range            = direction.norm();
     const bool endpoint_in_range = direction.norm() < range_;
-    const bool endpoint_in_map = std::abs(measured_endpoint.x()) < map_bounds_.x() && std::abs(measured_endpoint.y()) < map_bounds_.y() && std::abs(measured_endpoint.z()) < map_bounds_.z() ; 
-    const int dx =  step_.x() * sign(direction.x());
-    const int dy =  step_.y() * sign(direction.y());
-    const int dz =  step_.z() * sign(direction.z());
-    Vec3D tMax, tDelta;
-    Point3D curr_pos;
-    VoxelKey startKey, endKey, currKey;
-    VoxelIndex x, y, z;
-    bool run_traversal = true;
-    startKey.worldToVoxelKey(sensor_origin, resolution_);
-    endKey.worldToVoxelKey(measured_endpoint, resolution_);
+    const bool endpoint_in_map   = std::abs(measured_endpoint.x()) < map_bounds_.x() && std::abs(measured_endpoint.y()) < map_bounds_.y() && std::abs(measured_endpoint.z()) < map_bounds_.z() ;
+    const bool outside           = !endpoint_in_range || !endpoint_in_map;
 
-    // add logic to check if the measured end point is within the map range.
-    
-    // Accumulate into caller-owned scan sets; do not clear earlier rays.
+    #if MAPPER_BACKEND == 0
+        traverseRay(sensor_origin,
+                    measured_endpoint, 
+                    voxel_map,
+                    [&](VoxelKey& curr_key, VoxelKey& end_key , std::unordered_map<std::string, VoxelSet>& voxel_map){
+                        bool run_traversal;
+                        if (curr_key == end_key) {
+                            run_traversal = false;
+                            if (endpoint_in_range) {
+                                voxel_map["occupied"].insert(curr_key);
+                            } else {
+                                voxel_map["unoccupied"].insert(curr_key);
+                            }
+                        } else if (outside) {
+                            run_traversal = false;
+                            voxel_map["unoccupied"].insert(curr_key);
+                        } else {
+                            voxel_map["unoccupied"].insert(curr_key);
+                            run_traversal = true;
+                        } 
+                        return run_traversal;
+                    }
+                );
+
+    #elif MAPPER_BACKEND == 1
+        traverseRay(sensor_origin,
+                    measured_endpoint, 
+                    voxel_map,
+                    [&](const VoxelKey& curr_key, const VoxelKey& trunc_start_key, std::unordered_map<std::string, VoxelSet>& voxel_map){
+                        bool run_traversal = true;
+                        float sdf= 1.0;
+                        if (curr_key.getX() > trunc_start_key.getX() || curr_key.getY() > trunc_start_key.getY() || curr_key.getY() > trunc_start_key.getY()){
+                            // calculate sdf
+                            Point3D center;
+                            curr_key.keyToCenter(center, resolution_);
+                            sdf = range - (center - sensor_origin).dot(direction)/range;
+                            if (sdf < -truncation_distance_) run_traversal = false;
+                        } 
+
+                        tsdfVoxel vox(curr_key, sdf);
+                        voxel_map["tsdf"].emplace(vox);
+
+                        return run_traversal;
+                    }
+            );
+    #else
+        std::cout<<"Unknown map backend";
+    #endif
+}
+
+template<typename VoxelSet, typename VoxelClassifier>
+void CastRay::traverseRay(const Point3D& sensor_origin, const Point3D& measured_endpoint, std::unordered_map<std::string, VoxelSet>& voxel_map, VoxelClassifier&& classifier){
+    Vec3D direction =  static_cast<Vec3D>(measured_endpoint - sensor_origin);
+    Vec3D tMax, tDelta;
+    Eigen::Vector3i d;
+    VoxelKey start_key, end_key;
+    start_key.worldToVoxelKey(sensor_origin, resolution_);
+    end_key.worldToVoxelKey(measured_endpoint, resolution_);
 
     // Δx = direction.x × Δt
-    tDelta.x() = direction.x() == 0 ? inf : resolution_ / std::abs(direction.x());
-    tDelta.y() = direction.y() == 0 ? inf : resolution_ / std::abs(direction.y());
-    tDelta.z() = direction.z() == 0 ? inf : resolution_ / std::abs(direction.z());
 
-    startKey.keyToCenter(curr_pos, resolution_);
-    tMax.x() = direction.x() == 0 ? inf : (resolution_/2 - sign(direction.x())*(sensor_origin.x() - curr_pos.x()))/direction.x()*sign(direction.x());
-    tMax.y() = direction.y() == 0 ? inf : (resolution_/2 - sign(direction.y())*(sensor_origin.y() - curr_pos.y()))/direction.y()*sign(direction.y());
-    tMax.z() = direction.z() == 0 ? inf : (resolution_/2 - sign(direction.z())*(sensor_origin.z() - curr_pos.z()))/direction.z()*sign(direction.z());
+    VoxelIndex x = start_key.getX();
+    VoxelIndex y = start_key.getY();
+    VoxelIndex z = start_key.getZ();
 
-    x = startKey.getX();
-    y = startKey.getY();
-    z = startKey.getZ();
+    if (start_key == end_key) return;
 
-    if (startKey == endKey) {
-        run_traversal = false;
-        if (endpoint_in_range) {
-            occupied.insert(endKey);
+    Point3D center;
+    start_key.keyToCenter(center, resolution_);
+
+    for (int axis = 0; axis < 3; axis++){
+        float dir       = direction[axis];
+        d[axis]         = step_[axis] * sign(dir);
+
+        if (dir == 0.0) {
+            tMax[axis]   = tDelta[axis] = inf; 
         } else {
-            unoccupied.insert(endKey);
+            tDelta[axis] = resolution_ / std::abs(dir);
+            tMax[axis]   = (0.5 * resolution_ - sign(dir)*(sensor_origin[axis] - center[axis] ))/ abs(dir);
         }
-        return;
     }
-    unoccupied.insert(startKey);
-    const bool outside =
-            !endpoint_in_range || !endpoint_in_map;
 
+    bool run_traversal = true;
     while(run_traversal){
         if(tMax.x() < tMax.y()){
             if(tMax.x() < tMax.z()){
-                x += dx;
+                x += d.x();
                 tMax.x() += tDelta.x(); 
             } else {
-                z += dz;
+                z += d.z();
                 tMax.z() += tDelta.z();
             }
         } else {
             if(tMax.y() < tMax.z()){
-                y += dy;
+                y += d.y();
                 tMax.y() += tDelta.y(); 
             } else {
-                z += dz;
+                z += d.z();
                 tMax.z() += tDelta.z();
             }
         }
-
-        if (x == endKey.getX() && y == endKey.getY() && z == endKey.getZ()) {
-            run_traversal = false;
-            if (endpoint_in_range) {
-                occupied.insert(endKey);
-            } else {
-                unoccupied.insert(endKey);
-            }
-        } else if (outside) {
-            VoxelKey key(x,y,z);
-            run_traversal = false;
-            unoccupied.insert(key);
-        } else {
-            VoxelKey key(x,y,z);
-            unoccupied.insert(key);
-        }   
+        VoxelKey key(x ,y ,z);
+        run_traversal = classifier(key, end_key, voxel_map);
     }
 }
+
+// Emit the supported specialization for callers in other translation units.
+// Instantiating castRay also instantiates traverseRay with its local lambda.
+#if MAPPER_BACKEND == 0
+template void CastRay::castRay<VoxelKeySet>(
+    const Point3D&, const Point3D&,
+    std::unordered_map<std::string, VoxelKeySet>&);
+#elif MAPPER_BACKEND == 1
+template void CastRay::castRay<TsdfVoxelKeySet>(
+    const Point3D&, const Point3D&,
+    std::unordered_map<std::string, TsdfVoxelKeySet>&);
+#endif
