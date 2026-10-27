@@ -11,8 +11,9 @@ OccupancyMap::OccupancyMap() {
 }
 
 void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor) {
-    VoxelKeySet unoccupied_voxels;
-    VoxelKeySet occupied_voxels;
+    std::unordered_map<std::string, VoxelKeySet> voxel_map;
+    auto& unoccupied_voxels = voxel_map["unoccupied"];
+    auto& occupied_voxels = voxel_map["occupied"];
     std::vector<Point3D> transformed_points;
     std::vector<Point3D> merged_points;
     std::unordered_map<std::pair<VoxelIndex,VoxelIndex> , float, XYHash> elevation_points;
@@ -31,8 +32,7 @@ void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, co
 
     profiler_->start("castRay");
     for (const auto& point : merged_points) {
-        cast_ray_.castRay(sensor_origin, point,
-                          unoccupied_voxels, occupied_voxels);
+        cast_ray_.castRay(sensor_origin, point, voxel_map);
     }
     profiler_->stop("castRay");
 
