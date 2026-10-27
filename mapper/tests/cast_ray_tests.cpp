@@ -85,19 +85,21 @@ int main(int argc, char** argv) {
         expected_hit = {{2,1,0}};
     } else return EXIT_FAILURE;
 
-    VoxelKeySet free_cells, hit_cells;
+    std::unordered_map<std::string, VoxelKeySet> voxel_map;
+    auto& free_cells = voxel_map["unoccupied"];
+    auto& hit_cells = voxel_map["occupied"];
     CastRay caster;
-    caster.castRay(origin, end, free_cells, hit_cells);
+    caster.castRay(origin, end, voxel_map);
     expectKeys(free_cells, expected_free, "Free cells");
     expectKeys(hit_cells, expected_hit, "Occupied cells");
     // Repeating a ray must not duplicate keys.
-    caster.castRay(origin, end, free_cells, hit_cells);
+    caster.castRay(origin, end, voxel_map);
     expectKeys(free_cells, expected_free, "Repeated free cells");
     expectKeys(hit_cells, expected_hit, "Repeated occupied cells");
 
     // A disjoint second ray must preserve all results from the first ray.
     caster.castRay(Point3D(10.5f, 10.5f, 10.5f),
-                   Point3D(12.5f, 10.5f, 10.5f), free_cells, hit_cells);
+                   Point3D(12.5f, 10.5f, 10.5f), voxel_map);
     expected_free.emplace_back(10, 10, 10);
     expected_free.emplace_back(11, 10, 10);
     expected_hit.emplace_back(12, 10, 10);

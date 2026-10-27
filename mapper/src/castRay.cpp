@@ -23,6 +23,14 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
     const bool outside           = !endpoint_in_range || !endpoint_in_map;
 
     #if MAPPER_BACKEND == 0
+        VoxelKey start_key, endpoint_key;
+        start_key.worldToVoxelKey(sensor_origin, resolution_);
+        endpoint_key.worldToVoxelKey(measured_endpoint, resolution_);
+        if (start_key == endpoint_key) {
+            voxel_map[endpoint_in_range ? "occupied" : "unoccupied"].insert(start_key);
+            return;
+        }
+        voxel_map["unoccupied"].insert(start_key);
         traverseRay(sensor_origin,
                     measured_endpoint, 
                     voxel_map,
