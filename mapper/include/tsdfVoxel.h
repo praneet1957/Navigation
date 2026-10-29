@@ -17,21 +17,17 @@ class tsdfVoxel : public VoxelKey {
                   float init_weight, float init_distance)
             : VoxelKey(x, y, z), weight(init_weight), distance(init_distance) {}
 
-        tsdfVoxel(const VoxelKey& key, float initial_weight);
+        tsdfVoxel(const VoxelKey& key, float initial_weight, float init_distance);
 
         float getDistance() const { return distance; }
 
-        ~tsdfVoxel() = default;
+        void updateVoxel(const float& observed_tsdf, const float& observed_weight) ;
 
-        void getWeight(float& W) const {
-            W = weight;
-        }
+        ~tsdfVoxel() = default;
 
     private:
         float weight = 0.0;
         float distance = 0.0f;
-
-
 
 };
 
