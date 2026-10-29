@@ -13,4 +13,5 @@ target_link_libraries(${PROJECT_NAME} PUBLIC yaml-cpp::yaml-cpp utilities)
 
 # Resolve the workspace config at build time, independently of the launch directory.
 target_compile_definitions(${PROJECT_NAME} PRIVATE
-    COMM_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../config/comm.yaml")
+    COMM_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../config/comm.yaml"
+    MAPPER_BACKEND="${MAPPER_BACKEND}")

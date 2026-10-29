@@ -71,6 +71,21 @@ void Parameter::loadFromYAML(const std::string& filename) {
         log_odds_free_ = occupancy["log_odds_free"].as<float>();
         log_odds_occupied_ = occupancy["log_odds_occupied"].as<float>();
 
+#if MAPPER_BACKEND==1
+        const auto tsdf = config["tsdf"];
+        if (tsdf) {
+            tsdf_truncation_distance_ = tsdf["truncation_distance_m"].as<float>(0.2f);
+            tsdf_measurement_weight_  = tsdf["measurement_weight"].as<float>(1.0f);
+            tsdf_max_weight_ = tsdf["max_weight"].as<float>(100.0f);
+        }
+        if (!std::isfinite(tsdf_truncation_distance_) || tsdf_truncation_distance_ <= 0.0f ||
+            !std::isfinite(tsdf_measurement_weight_) || tsdf_measurement_weight_ <= 0.0f ||
+            !std::isfinite(tsdf_max_weight_) || tsdf_max_weight_ <= 0.0f ||
+            tsdf_measurement_weight_ > tsdf_max_weight_) {
+            throw std::runtime_error("Invalid TSDF settings: values must be finite and positive, "
+                                     "and measurement_weight must not exceed max_weight");
+        }
+#endif
         const auto elevation = config["elevation"];
         if (elevation) {
             mahalonobis_distance_threshold_ =

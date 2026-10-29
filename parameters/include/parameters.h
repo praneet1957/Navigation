@@ -30,6 +30,12 @@ class Parameter {
 
         float getRange() const { return range_; }
 
+        float getTruncationDistance() const { return tsdf_truncation_distance_; }
+
+        float getTsdfMeasurementWeight() const { return tsdf_measurement_weight_; }
+
+        float getTsdfMaxWeight() const { return tsdf_max_weight_; }
+
         Vec3D getStep() const { return step_; }
 
         int getOctreeDepth() const { return octree_depth_; }
@@ -87,6 +93,10 @@ class Parameter {
         float multi_height_noise_ = 9.0e-7f;
 
         float robot_height_ = 0.0f;
+
+        float tsdf_truncation_distance_ = 0.2f;
+        float tsdf_measurement_weight_ = 1.0f;
+        float tsdf_max_weight_ = 100.0f;
 
         void loadParameters();
 

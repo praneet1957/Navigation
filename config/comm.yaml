@@ -22,6 +22,11 @@ occupancy:
   log_odds_free: -0.4
   log_odds_occupied: 0.85
 
+tsdf:
+  truncation_distance_m: 0.1 # Distance around the surface, in meters.
+  measurement_weight: 1.0 # Confidence assigned to each valid observation.
+  max_weight: 100.0 # Cap on accumulated voxel confidence.
+
 elevation:
   mahalanobis_distance_threshold: 2.5 # Dimensionless.
   point_variance_scan: 9.0e-6 # Measurement height variance, m^2.
