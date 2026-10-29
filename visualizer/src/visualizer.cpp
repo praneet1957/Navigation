@@ -1,0 +1,110 @@
+#include "visualizer.h"
+#include "comm.h"
+#include "parameters.h"
+#include <cmath>
+#include <stdexcept>
+
+Visualizer& Visualizer::getInstance() {
+    static Visualizer instance;
+    return instance;
+}
+
+Visualizer::Visualizer() : node_(Comm::getInstance()) {
+    const auto params = Parameter::getInstance();
+    resolution_ = params->getResolution();
+    publish_period_ = std::chrono::milliseconds(params->getVisualizerPeriodMs());
+    truncation_ = params->getTruncationDistance();
+    const auto qos = rclcpp::QoS(params->getVisualizerHistoryDepth()).transient_local();
+    const auto prefix = params->getOctreeTopic();
+    occupied_ = node_->create_publisher<Marker>(prefix + "/occupied", qos);
+    free_ = node_->create_publisher<Marker>(prefix + "/free_unknown", qos);
+    surface_ = node_->create_publisher<Marker>(prefix + "/elevation", qos);
+    tsdf_ = node_->create_publisher<Marker>(prefix + "/tsdf", qos);
+}
+
+Visualizer::Marker Visualizer::makeMarker(
+    const std_msgs::msg::Header& header, const char* ns) const {
+    if (header.frame_id.empty()) throw std::invalid_argument("Marker frame_id must not be empty");
+    Marker marker;
+    marker.header = header;
+    marker.ns = ns;
+    marker.id = 0;
+    marker.type = Marker::CUBE_LIST;
+    marker.pose.orientation.w = 1.0;
+    marker.scale.x = marker.scale.y = marker.scale.z = resolution_;
+    marker.color.a = 1.0f;
+    return marker;
+}
+
+void Visualizer::append(Marker& marker, const Point3D& center) {
+    if (!center.allFinite()) return;
+    geometry_msgs::msg::Point point;
+    point.x = center.x(); point.y = center.y(); point.z = center.z();
+    marker.points.push_back(point);
+}
+
+void Visualizer::publish(rclcpp::Publisher<Marker>& publisher, Marker& marker) {
+    marker.action = marker.points.empty() ? Marker::DELETE : Marker::ADD;
+    publisher.publish(marker);
+}
+
+std::size_t Visualizer::publishOccupancy(
+    const std::vector<OccupancyMarkerVoxel>& voxels, const std_msgs::msg::Header& header) {
+    auto occupied = makeMarker(header, "octree_occupied");
+    auto free = makeMarker(header, "octree_free_unknown");
+    occupied.color.r = 0.92f; occupied.color.g = 0.28f; occupied.color.b = 0.16f;
+    free.color.r = 0.12f; free.color.g = 0.62f; free.color.b = 0.78f;
+    for (const auto& voxel : voxels) append(voxel.occupied ? occupied : free, voxel.center);
+    publish(*occupied_, occupied); publish(*free_, free);
+    return occupied.points.size() + free.points.size();
+}
+
+std::size_t Visualizer::publishTsdf(
+    const std::vector<TsdfMarkerVoxel>& voxels, const std_msgs::msg::Header& header) {
+    auto marker = makeMarker(header, "tsdf_surface_band");
+    marker.color.r = 0.3f; marker.color.g = 0.6f; marker.color.b = 1.0f;
+    for (const auto& voxel : voxels) {
+        if (std::isfinite(voxel.weight) && voxel.weight > 0.0f &&
+            std::isfinite(voxel.sdf) && std::abs(voxel.sdf) < truncation_) {
+            append(marker, voxel.center);
+        }
+    }
+    publish(*tsdf_, marker);
+    return marker.points.size();
+}
+
+std::size_t Visualizer::publishSurface(
+    const std::vector<Point3D>& points, const std_msgs::msg::Header& header) {
+    auto marker = makeMarker(header, "elevation_surface");
+    marker.scale.z = 0.02;
+    marker.color.r = 0.2f; marker.color.g = 0.85f; marker.color.b = 0.3f;
+    for (const auto& point : points) append(marker, point);
+    publish(*surface_, marker);
+    return marker.points.size();
+}
+
+void Visualizer::setMappingHeader(const std_msgs::msg::Header& header) {
+    std::lock_guard<std::mutex> lock(occupancy_mutex_);
+    if (mapping_header_.frame_id != header.frame_id) occupancy_voxels_.clear();
+    mapping_header_ = header;
+}
+
+void Visualizer::updateOccupancyVoxel(const std::array<int, 3>& key,
+                                     const Point3D& center, bool occupied) {
+    std::lock_guard<std::mutex> lock(occupancy_mutex_);
+    // Standalone octree users can opt in by supplying a frame first.
+    if (mapping_header_.frame_id.empty()) return;
+    occupancy_voxels_.insert_or_assign(key, OccupancyMarkerVoxel{center, occupied});
+}
+
+void Visualizer::publishPendingOccupancy(const std::vector<Point3D>& surface) {
+    std::lock_guard<std::mutex> lock(occupancy_mutex_);
+    const auto now = std::chrono::steady_clock::now();
+    if (mapping_header_.frame_id.empty() || now - last_publish_ < publish_period_) return;
+    std::vector<OccupancyMarkerVoxel> snapshot;
+    snapshot.reserve(occupancy_voxels_.size());
+    for (const auto& entry : occupancy_voxels_) snapshot.push_back(entry.second);
+    publishOccupancy(snapshot, mapping_header_);
+    publishSurface(surface, mapping_header_);
+    last_publish_ = now;
+}
