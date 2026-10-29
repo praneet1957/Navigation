@@ -1,4 +1,7 @@
 #include "octree.h"
+#if BUILD_VISUALIZER
+#include "visualizer.h"
+#endif
 #include <algorithm>
 #include <vector>
 
@@ -14,6 +17,12 @@ bool Octree::update(const VoxelKey& key, const float& log_odds) {
 float Octree::recursiveUpdate(const VoxelKey& key, OctreeNode* curr_node, const float& log_odds, int depth){
     if (depth == octree_depth_){
         curr_node->log_odds += log_odds;
+#if BUILD_VISUALIZER
+        Point3D center;
+        key.keyToCenter(center, resolution_);
+        Visualizer::getInstance().updateOccupancyVoxel(
+            {key.getX(), key.getY(), key.getZ()}, center, curr_node->log_odds > 0.0f);
+#endif
         return curr_node->log_odds;
     }
 
@@ -86,59 +95,6 @@ bool Octree::getOccupancyProbability(const VoxelKey& key, float& probability,
     }
     return true;
 }
-
-void Octree::getLeaves(std::vector<OctreeLeaf>& leaves) const {
-    leaves.clear();
-    if (!root_ || octree_depth_ <= 0) {
-        return;
-    }
-
-    struct Entry {
-        const OctreeNode* node;
-        int depth;
-        int min_x;
-        int min_y;
-        int min_z;
-        int size;
-    };
-
-    const int root_size = 1 << octree_depth_;
-    std::vector<Entry> pending;
-    pending.reserve(static_cast<std::size_t>(octree_depth_) * 7 + 1);
-    pending.push_back({root_.get(), 0,
-                       map_center_.x() - root_size / 2,
-                       map_center_.y() - root_size / 2,
-                       map_center_.z() - root_size / 2,
-                       root_size});
-
-    while (!pending.empty()) {
-        const Entry entry = pending.back();
-        pending.pop_back();
-
-        if (entry.depth == octree_depth_) {
-            leaves.push_back({VoxelKey(entry.min_x, entry.min_y, entry.min_z),
-                              entry.node->log_odds});
-            continue;
-        }
-
-        const int child_size = entry.size / 2;
-        for (int child_index = 0; child_index < 8; ++child_index) {
-            const auto& child = entry.node->children[child_index];
-            if (!child) {
-                continue;
-            }
-
-            pending.push_back({
-                child.get(),
-                entry.depth + 1,
-                entry.min_x + ((child_index & 4) ? child_size : 0),
-                entry.min_y + ((child_index & 2) ? child_size : 0),
-                entry.min_z + ((child_index & 1) ? child_size : 0),
-                child_size});
-        }
-    }
-}
-
 
 bool Octree::updateLogLikelihood(const VoxelKeySet& unoccupied, const VoxelKeySet& occupied, const float& log_odds_free, const float& log_odds_occupied) {
     bool updated = true;

@@ -5,7 +5,9 @@
 #include "parameters.h"
 #include "comm.h"
 #include "occupancyMap.h"
-#include "octreeVisualizer.h"
+#if BUILD_VISUALIZER
+#include "visualizer.h"
+#endif
 #include <memory>
 #include <thread>
 #include <atomic>
@@ -28,16 +30,10 @@ class Navigator {
         std::shared_ptr<Parameter> params_;
         std::shared_ptr<Comm> comm_;
         std::shared_ptr<Mapper> mapper_;
-        std::unique_ptr<OctreeVisualizer> visualizer_;
         std::thread mapper_thread_;
-        std::thread visualizer_thread_;
-        std::mutex map_mutex_;
-        std_msgs::msg::Header map_header_;
-        bool map_ready_ = false;
         std::mutex stop_mutex_;
         std::condition_variable stop_cv_;
 
-        void runVisualizer();
         bool waitForStop(int period_ms);
         Voxel3D map_center_;
         float resolution_;

@@ -1,4 +1,7 @@
 #include "occupancyMap.h"
+#if BUILD_VISUALIZER
+#include "visualizer.h"
+#endif
 
 std::shared_ptr<Mapper> Mapper::mapper_ = nullptr;
 
@@ -63,6 +66,11 @@ void OccupancyMap::processPointCloud(const std::vector<Point3D>& point_cloud, co
     profiler_->start("updateElevationMap");
     elevation_map_.update_elevation_map(elevation_points);
     profiler_->stop("updateElevationMap");
+#if BUILD_VISUALIZER
+    std::vector<Point3D> surface;
+    elevation_map_.getSurfacePoints(surface);
+    Visualizer::getInstance().publishPendingOccupancy(surface);
+#endif
 }
 
 

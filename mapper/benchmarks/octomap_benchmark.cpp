@@ -80,13 +80,6 @@ int main() {
             params->getRange(), false, false);
         const auto end = Clock::now();
 
-        std::vector<OctreeLeaf> leaves;
-        custom.getOctree().getLeaves(leaves);
-        std::unordered_map<VoxelKey, float, VoxelKeyHash> custom_values;
-        for (const auto& leaf : leaves) {
-            custom_values.emplace(leaf.key, leaf.log_odds);
-        }
-
         std::size_t mismatches = 0;
         // Compare known/unknown status and log odds at voxel centers.
         for (int x = -6; x <= 6; ++x) {
@@ -96,14 +89,15 @@ int main() {
                     Point3D center;
                     key.keyToCenter(center, resolution);
 
-                    const auto ours = custom_values.find(key);
+                    float ours = 0.0f;
+                    const bool known = const_cast<Octree&>(custom.getOctree()).getLogOdds(key, ours, params->getOctreeDepth());
                     const auto* theirs =
                         reference.search(center.x(), center.y(), center.z());
-                    const bool known = ours != custom_values.end();
+
 
                     if (known != (theirs != nullptr) ||
                         (known && theirs &&
-                         std::abs(ours->second - theirs->getLogOdds()) > 1e-4f)) {
+                         std::abs(ours - theirs->getLogOdds()) > 1e-4f)) {
                         ++mismatches;
                     }
                 }

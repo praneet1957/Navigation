@@ -10,8 +10,10 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
 
-add_library(octree_visualizer src/octreeVisualizer.cpp)
-target_include_directories(octree_visualizer PUBLIC include ../mapper/include)
-target_link_libraries(octree_visualizer PUBLIC octree parameters)
-ament_target_dependencies(octree_visualizer PUBLIC
-	rclcpp std_msgs visualization_msgs)
+add_library(mapping_visualizer src/visualizer.cpp)
+target_include_directories(mapping_visualizer PUBLIC include)
+target_link_libraries(mapping_visualizer PUBLIC utilities parameters comm)
+ament_target_dependencies(mapping_visualizer PUBLIC rclcpp std_msgs visualization_msgs)
+
+# Compatibility for existing target consumers.
+add_library(octree_visualizer ALIAS mapping_visualizer)

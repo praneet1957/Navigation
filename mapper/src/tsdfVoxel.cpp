@@ -1,6 +1,6 @@
 #include "tsdfVoxel.h"
 
-float max_weight = 100.0 ;
+
 
 tsdfVoxel::tsdfVoxel(){
     weight = 0.0;
@@ -15,7 +15,8 @@ tsdfVoxel::tsdfVoxel(const VoxelKey& key, float initial_weight, float init_dista
     : VoxelKey(key), weight(initial_weight) , distance(init_distance){}
 
 void tsdfVoxel::updateVoxel(const float& observed_tsdf, const float& observed_weight){
-    float total_weight  = voxel.weight + observation_weight;
-    voxel.distance      = (voxel.weight * voxel.distance + observation_weight * observed_tsdf) / total_weight;
-    voxel.weight        = std::min(total_weight, max_weight);
+    if (!std::isfinite(observed_tsdf) || !std::isfinite(observed_weight) || observed_weight <= 0.0f) return;
+    const float total_weight = weight + observed_weight;
+    distance = (weight * distance + observed_weight * observed_tsdf) / total_weight;
+    weight = std::min(total_weight, Parameter::getInstance()->getTsdfMaxWeight());
 }

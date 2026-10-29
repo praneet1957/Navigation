@@ -15,12 +15,6 @@ struct OctreeNode {
     float log_odds = 0.0f;
 };
 
-struct OctreeLeaf {
-    VoxelKey key;
-    float log_odds;
-};
-
-
 class Octree{
 
     public:
@@ -43,7 +37,6 @@ class Octree{
         bool getOccupancyProbability(const VoxelKey& key, float& probability,
                          const int target_depth);
 
-        void getLeaves(std::vector<OctreeLeaf>& leaves) const;
 
         bool updateLogLikelihood(const VoxelKeySet& unoccupied, const VoxelKeySet& occupied, const float& log_odds_free, const float& log_odds_occupied);
 

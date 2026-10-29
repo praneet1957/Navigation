@@ -23,6 +23,10 @@ target_include_directories(elevation_map PUBLIC include)
 target_link_libraries(elevation_map PUBLIC utilities parameters)
 
 add_library(octree src/octree.cpp)
+target_compile_definitions(octree PRIVATE BUILD_VISUALIZER=$<BOOL:${BUILD_VISUALIZER}>)
+if(BUILD_VISUALIZER)
+    target_link_libraries(octree PUBLIC mapping_visualizer)
+endif()
 target_include_directories(octree PRIVATE include voxel_key)
 target_link_libraries(octree PUBLIC utilities parameters voxel_key elevation_map)
 
@@ -30,6 +34,10 @@ add_library(mapper src/occupancyMap.cpp)
 target_compile_definitions(mapper PUBLIC MAPPER_BACKEND=${MAPPER_BACKEND})
 target_include_directories(mapper PRIVATE include cast_ray octree voxel_key)
 target_link_libraries(mapper PUBLIC utilities parameters cast_ray octree)
+target_compile_definitions(mapper PUBLIC BUILD_VISUALIZER=$<BOOL:${BUILD_VISUALIZER}>)
+if(BUILD_VISUALIZER)
+    target_link_libraries(mapper PUBLIC mapping_visualizer)
+endif()
 
 include(CTest)
 
