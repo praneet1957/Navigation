@@ -59,20 +59,20 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
                     measured_endpoint, 
                     voxel_map,
                     [&](const VoxelKey& curr_key, const VoxelKey& trunc_start_key, std::unordered_map<std::string, VoxelSet>& voxel_map){
-                        bool run_traversal = true;
-                        float sdf= 1.0;
-                        if (curr_key.getX() > trunc_start_key.getX() || curr_key.getY() > trunc_start_key.getY() || curr_key.getY() > trunc_start_key.getY()){
-                            // calculate sdf
-                            Point3D center;
-                            curr_key.keyToCenter(center, resolution_);
-                            sdf = range - (center - sensor_origin).dot(direction)/range;
-                            if (sdf < -truncation_distance_) run_traversal = false;
-                        } 
+                        Point3D center;
+                        curr_key.keyToCenter(center, resolution_);
 
-                        tsdfVoxel vox(curr_key, sdf);
-                        voxel_map["tsdf"].emplace(vox);
+                        const float sdf = range - (center - sensor_origin).dot(direction) / range;
+                        if (sdf < -truncation_distance_) {
+                            return false; // Beyond the band behind the surface.
+                        }
 
-                        return run_traversal;
+                        // Store positive free-space distances clamped to truncation.
+                        const float distance = std::min(sdf, truncation_distance_);
+                        voxel_map["tsdf"].emplace(
+                            curr_key, params_->getTsdfMeasurementWeight(), distance);
+
+                        return true;
                     }
             );
     #else

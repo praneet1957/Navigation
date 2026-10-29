@@ -3,7 +3,6 @@
 #include "visualizer.h"
 #endif
 
-std::shared_ptr<Mapper> Mapper::mapper_ = nullptr;
 
 OccupancyMap::OccupancyMap() {
     params_   = Parameter::getInstance();

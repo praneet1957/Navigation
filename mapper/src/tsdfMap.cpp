@@ -1,9 +1,13 @@
 #include "tsdfMap.h"
+#if BUILD_VISUALIZER
+#include "visualizer.h"
+#endif
 
 tsdfMap::tsdfMap(){
     params_ = Parameter::getInstance();
 
     truncation_distance_ = params_->getTruncationDistance();
+    resolution_ = params_->getResolution();
 }
 
 void tsdfMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor){
@@ -78,15 +82,26 @@ void tsdfMap::update(std::unordered_map<std::string, TsdfVoxelKeySet>& voxel_map
         if (sdf < - truncation_distance_){
             continue;
         }
-        VoxelKey& key = voxel;
+        const VoxelKey& key = voxel;
         auto it = voxels.find(key);
 
-        weight = 1.0 ; // revisit this 
+        const float weight = params_->getTsdfMeasurementWeight(); 
 
         if (it == voxels.end()){
             voxels[key] = tsdfVoxel(key, weight, sdf);
         } else {
-            voxels[key].update(sdf, weight);
+            it->second.updateVoxel(sdf, weight);
         }
     }
+#if BUILD_VISUALIZER
+    // Persistent distances are in metres; publish the complete observed map.
+    std::vector<TsdfMarkerVoxel> snapshot;
+    snapshot.reserve(voxels.size());
+    for (const auto& [key, voxel] : voxels) {
+        Point3D center;
+        key.keyToCenter(center, resolution_);
+        snapshot.push_back({center, voxel.getDistance(), voxel.getWeight()});
+    }
+    Visualizer::getInstance().publishPendingTsdf(snapshot);
+#endif
 }
