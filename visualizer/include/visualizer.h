@@ -33,6 +33,7 @@ public:
     void updateOccupancyVoxel(const std::array<int, 3>& key, const Point3D& center, bool occupied);
     // Flush accumulated leaf changes on the mapping thread at the configured interval.
     void publishPendingOccupancy(const std::vector<Point3D>& surface);
+    void publishPendingTsdf(const std::vector<TsdfMarkerVoxel>& voxels);
 
     std::size_t publishOccupancy(const std::vector<OccupancyMarkerVoxel>& voxels,
                                 const std_msgs::msg::Header& header);
@@ -54,6 +55,7 @@ private:
     std::map<std::array<int, 3>, OccupancyMarkerVoxel> occupancy_voxels_;
     std_msgs::msg::Header mapping_header_;
     std::chrono::steady_clock::time_point last_publish_{};
+    std::chrono::steady_clock::time_point last_tsdf_publish_{};
     std::chrono::milliseconds publish_period_{2000};
 };
 #endif

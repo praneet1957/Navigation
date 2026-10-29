@@ -89,6 +89,17 @@ void Visualizer::setMappingHeader(const std_msgs::msg::Header& header) {
     mapping_header_ = header;
 }
 
+void Visualizer::publishPendingTsdf(const std::vector<TsdfMarkerVoxel>& voxels) {
+    std::lock_guard<std::mutex> lock(occupancy_mutex_);
+    const auto now = std::chrono::steady_clock::now();
+    if (mapping_header_.frame_id.empty() || now - last_tsdf_publish_ < publish_period_) return;
+    const auto count = publishTsdf(voxels, mapping_header_);
+    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
+        "TSDF markers: %zu of %zu voxels within |sdf| < %.3f m, frame '%s'",
+        count, voxels.size(), truncation_, mapping_header_.frame_id.c_str());
+    last_tsdf_publish_ = now;
+}
+
 void Visualizer::updateOccupancyVoxel(const std::array<int, 3>& key,
                                      const Point3D& center, bool occupied) {
     std::lock_guard<std::mutex> lock(occupancy_mutex_);
