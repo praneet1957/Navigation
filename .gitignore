@@ -2,6 +2,7 @@
 build/
 install/
 log/
+visualizer/README.md
 
 # Compiled files
 *.o
