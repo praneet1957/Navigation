@@ -3,9 +3,10 @@ project(robot_mapping)
 
 option(BUILD_VISUALIZER "Build ROS marker visualization" ON)
 
-set(MAPPER_BACKEND 0)
-if(MAPPER_BACKEND STREQUAL "TSDF_ESDF")
-	set(MAPPER_BACKEND 1)
+set(MAPPER_BACKEND "0" CACHE STRING "Mapper backend: 0=occupancy, 1=TSDF")
+set_property(CACHE MAPPER_BACKEND PROPERTY STRINGS 0 1)
+if(NOT MAPPER_BACKEND STREQUAL "0" AND NOT MAPPER_BACKEND STREQUAL "1")
+    message(FATAL_ERROR "MAPPER_BACKEND must be 0 (occupancy) or 1 (TSDF)")
 endif()
 message(STATUS "Mapper backend: ${MAPPER_BACKEND}")
 

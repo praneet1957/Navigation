@@ -4,7 +4,11 @@
 #include "profiler.h"
 #include "parameters.h"
 #include "comm.h"
+#if MAPPER_BACKEND == 1
+#include "tsdfMap.h"
+#else
 #include "occupancyMap.h"
+#endif
 #if BUILD_VISUALIZER
 #include "visualizer.h"
 #endif

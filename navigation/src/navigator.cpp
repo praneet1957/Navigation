@@ -9,6 +9,11 @@ Navigator::Navigator() {
     Visualizer::getInstance();
 #endif
 
+#elif MAPPER_BACKEND == 1
+    mapper_ = tsdfMap::getInstance();
+#if BUILD_VISUALIZER
+    Visualizer::getInstance();
+#endif
 #else
 #error "No supported mapper backend selected"
 #endif
