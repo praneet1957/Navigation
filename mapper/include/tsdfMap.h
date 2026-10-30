@@ -25,6 +25,9 @@ class tsdfMap : public Mapper {
 
         void processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor) override;
 
+        void update(std::unordered_map<std::string, TsdfVoxelKeySet>& voxel_map);
+
+
     private:
         std::shared_ptr<Profiler> profiler_ = Profiler::getInstance();
         std::shared_ptr<Parameter> params_;
@@ -33,11 +36,6 @@ class tsdfMap : public Mapper {
         float resolution_ = 0.0f;
         float truncation_distance_ = 0; 
 
-        void update(std::unordered_map<std::string, TsdfVoxelKeySet>& voxel_map);
-
-        void transformPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor, std::vector<Point3D>& transformed_points);
-
-        void mergePointCloud(const std::vector<Point3D>& point_cloud,std::vector<Point3D>& merged_point_cloud );
 
 };
 
