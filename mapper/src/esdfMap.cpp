@@ -1,0 +1,157 @@
+#include "esdfMap.h"
+#include "profiler.h"
+#if BUILD_VISUALIZER
+#include "visualizer.h"
+#endif
+
+std::shared_ptr<esdfMap> esdfMap::esdf_map_= nullptr;
+
+esdfMap::esdfMap(){
+    params_               = Parameter::getInstance();
+    truncation_distance_  = params_->getTruncationDistance();
+    resolution_           = params_->getResolution();
+    map_bounds_           = (params_->getMapBounds()/ resolution_).cast<int>();
+}
+
+void esdfMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor){
+   // will implement later
+
+}
+
+void esdfMap::update(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& tsdf_map){
+    const auto profiler = Profiler::getInstance();
+    profiler->start("esdfInitialize");
+    lower_queue_ = std::queue<VoxelKey>();
+    raise_queue_ = std::queue<VoxelKey>();
+
+    for (const auto& [vox, tsdf] : tsdf_map){
+        // std::cout << "Updating ESDF for voxel: (" << vox.getX() << ", " << vox.getY() << ", " << vox.getZ() << ") with TSDF distance: " << tsdf.getDistance() << std::endl;
+        auto it = voxels_.find(vox);
+
+        if (it == voxels_.end()) {
+            voxels_.emplace(vox, esdfVoxel(vox, 0.0f));
+            it = voxels_.find(vox);
+        }
+
+        esdfVoxel& esdf = it->second;
+
+        if (isFixed(tsdf)){
+
+            if (esdf.getDistance() > tsdf.getDistance() || !esdf.isObserved()){
+                esdf.setObservedStatus(true);
+                esdf.updateDistance(tsdf.getDistance());
+                insertLower(esdf);
+
+            } else {
+                esdf.updateDistance(tsdf.getDistance());
+                insertLower(esdf);
+                insertRaise(esdf);
+            }
+
+        } else {
+            if (esdf.isFixed()){
+                esdf.setObservedStatus(true);
+                esdf.updateDistance(sign(tsdf.getDistance()) * truncation_distance_);
+                insertRaise(esdf);
+
+            } else if (!esdf.isObserved()){
+                esdf.setObservedStatus(true);
+                esdf.updateDistance(sign(tsdf.getDistance()) * truncation_distance_);
+                esdf.setParentDir(Eigen::Vector3i::Zero());
+                insertNeighboursLower(esdf);
+
+            }
+        }
+    }
+    profiler->stop("esdfInitialize");
+    profiler->start("esdfRaiseQueue");
+    processRaiseQueue();
+    profiler->stop("esdfRaiseQueue");
+    profiler->start("esdfLowerQueue");
+    processLowerQueue();
+    profiler->stop("esdfLowerQueue");
+    // std::cout << "ESDF update complete. Total voxels: " << voxels_.size() << std::endl;
+    
+
+#if BUILD_VISUALIZER
+    profiler->start("esdfMarkerSnapshot");
+    std::vector<EsdfMarkerVoxel> snapshot;
+    snapshot.reserve(voxels_.size());
+    for (const auto& [key, voxel] : voxels_) {
+        Point3D center;
+        key.keyToCenter(center, resolution_);
+        snapshot.push_back({center, voxel.getDistance(), voxel.isObserved()});
+    }
+    profiler->stop("esdfMarkerSnapshot");
+    profiler->start("esdfMarkerPublish");
+    Visualizer::getInstance().publishPendingEsdf(snapshot);
+    profiler->stop("esdfMarkerPublish");
+#endif
+
+}
+
+
+void esdfMap::processRaiseQueue(){
+    while(raise_queue_.size() != 0){
+        const VoxelKey key = raise_queue_.front();
+        raise_queue_.pop();
+        raise_pending_.erase(key);
+        auto current = voxels_.find(key);
+        if (current == voxels_.end()) continue;
+        esdfVoxel& esdf = current->second;
+
+        esdf.updateDistance(sign(esdf.getDistance()) * truncation_distance_);
+        esdf.setParentDir(Eigen::Vector3i::Zero());
+
+        std::vector<Neighbor> neighbors;
+        esdf.getNeighbors(map_bounds_, neighbors);
+
+        for (const auto& [neigbor_vox, dir] : neighbors){
+
+            auto neighbor = voxels_.find(neigbor_vox);
+            if (neighbor == voxels_.end() || !neighbor->second.isObserved() || neighbor->second.isFixed()) continue;
+            auto& neigbor_esdf_vox = neighbor->second;
+
+            if(dir == -neigbor_esdf_vox.getParentDir()){
+                insertRaise(neigbor_esdf_vox);
+            } else {
+                insertLower(neigbor_esdf_vox);
+            }
+        }
+    }
+}
+
+void esdfMap::processLowerQueue(){
+    while(lower_queue_.size() != 0){
+
+        const VoxelKey key = lower_queue_.front();
+        lower_queue_.pop();
+        lower_pending_.erase(key);
+        auto current = voxels_.find(key);
+        if (current == voxels_.end()) continue;
+        esdfVoxel& esdf = current->second;
+
+        std::vector<Neighbor> neighbors;
+        esdf.getNeighbors(map_bounds_, neighbors);
+        for (const auto& [neigbor_vox, dir] : neighbors){
+
+            auto neighbor = voxels_.find(neigbor_vox);
+            if (neighbor == voxels_.end() || !neighbor->second.isObserved() || neighbor->second.isFixed()) continue;
+            auto& neigbor_esdf_vox = neighbor->second;
+
+            if((neigbor_esdf_vox.getDistance() > 0) && ((esdf.getDistance() + resolution_) < neigbor_esdf_vox.getDistance())){
+                neigbor_esdf_vox.updateDistance(esdf.getDistance() + resolution_);
+                neigbor_esdf_vox.setParentDir(dir);
+                insertLower(neigbor_esdf_vox);
+
+            } else if ((neigbor_esdf_vox.getDistance() < 0) && ((esdf.getDistance() - resolution_) > neigbor_esdf_vox.getDistance())) {
+                neigbor_esdf_vox.updateDistance(esdf.getDistance() - resolution_);
+                neigbor_esdf_vox.setParentDir(dir);
+                insertLower(neigbor_esdf_vox);
+            }
+        }
+    }
+}
+
+
+
