@@ -5,7 +5,7 @@
 #include "parameters.h"
 #include "comm.h"
 #if MAPPER_BACKEND == 1
-#include "tsdfMap.h"
+#include "voxbloxMap.h"
 #else
 #include "occupancyMap.h"
 #endif

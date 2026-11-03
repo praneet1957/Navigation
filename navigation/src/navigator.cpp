@@ -10,7 +10,7 @@ Navigator::Navigator() {
 #endif
 
 #elif MAPPER_BACKEND == 1
-    mapper_ = tsdfMap::getInstance();
+    mapper_ = voxbloxMap::getInstance();
 #if BUILD_VISUALIZER
     Visualizer::getInstance();
 #endif
