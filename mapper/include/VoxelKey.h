@@ -10,6 +10,9 @@
 #include "parameters.h"
 #include "utilities.h"
 
+class VoxelKey;
+using Neighbor = std::pair<VoxelKey, Eigen::Vector3i>;
+
 class VoxelKey {
     public:
         VoxelKey();
@@ -39,6 +42,31 @@ class VoxelKey {
             p.x() = (static_cast<float>(x_) + 0.5f) * resolution;
             p.y() = (static_cast<float>(y_) + 0.5f) * resolution;
             p.z() = (static_cast<float>(z_) + 0.5f) * resolution;
+        }
+
+        void getNeighbors(
+            const Eigen::Vector3i& map_bounds,
+            std::vector<Neighbor>& neighbors) const
+        {
+            neighbors.clear();
+            neighbors.reserve(26);
+
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (std::abs(x_ + dx) > map_bounds.x()) continue;
+
+                for (int dy = -1; dy <= 1; ++dy) {
+                    if (std::abs(y_ + dy) > map_bounds.y()) continue;
+
+                    for (int dz = -1; dz <= 1; ++dz) {
+                        if (std::abs(z_ + dz) > map_bounds.z()) continue;
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+
+                        neighbors.emplace_back(
+                            VoxelKey(x_ + dx, y_ + dy, z_ + dz),
+                            Eigen::Vector3i(dx, dy, dz));
+                    }
+                }
+            }
         }
 
         ~VoxelKey() = default;
