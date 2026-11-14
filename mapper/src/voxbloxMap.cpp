@@ -34,6 +34,11 @@ void voxbloxMap::processPointCloud(const std::vector<Point3D>& point_cloud, cons
     tsdf_map_->update(voxel_map, updated_tsdf_voxel_map);
     profiler_->stop("updateTSDFMap");
 
+    // Recompute surface heights only for the (x, y) columns touched this scan.
+    profiler_->start("updateSurfaceMap");
+    tsdf_map_->getSurface(updated_tsdf_voxel_map);
+    profiler_->stop("updateSurfaceMap");
+
     profiler_->start("updateESDFMap");
     std::cout << "Updating ESDF map with " << updated_tsdf_voxel_map.size() << " voxels." << std::endl;
     esdf_map_->update(updated_tsdf_voxel_map);
@@ -41,3 +46,5 @@ void voxbloxMap::processPointCloud(const std::vector<Point3D>& point_cloud, cons
     profiler_->stop("updateESDFMap");
 
 }
+
+

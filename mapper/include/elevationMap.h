@@ -40,8 +40,6 @@ class ElevationMap{
     private:
         std::shared_ptr<Parameter> params_;
 
-        // static std::shared_ptr<ElevationMap> elevation_map_;
-
         int map_size_in_voxels_;
 
         float mahalonobis_distance_threshold_;
