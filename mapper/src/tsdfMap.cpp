@@ -1,4 +1,7 @@
 #include "tsdfMap.h"
+#include <algorithm>
+#include <cstdint>
+#include <limits>
 #if BUILD_VISUALIZER
 #include "visualizer.h"
 #endif
@@ -9,6 +12,9 @@ tsdfMap::tsdfMap(){
     params_ = Parameter::getInstance();
     truncation_distance_ = params_->getTruncationDistance();
     resolution_ = params_->getResolution();
+    robot_height_ = params_->getRobotHeight();
+    map_bounds_ = (params_->getMapBounds() / resolution_).cast<int>();
+    initSurface();
 }
 
 void tsdfMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor){
@@ -42,26 +48,92 @@ void tsdfMap::update(std::unordered_map<std::string, TsdfVoxelKeySet>& voxel_map
             continue;
         }
         const VoxelKey& key = voxel;
-        auto it = voxels.find(key);
+        auto it = voxels_.find(key);
 
-        const float weight = params_->getTsdfMeasurementWeight(); 
+        const float weight = params_->getTsdfMeasurementWeight();
 
-        if (it == voxels.end()){
-            voxels[key] = tsdfVoxel(key, weight, sdf);
+        if (it == voxels_.end()){
+            voxels_[key] = tsdfVoxel(key, weight, sdf);
         } else {
             it->second.updateVoxel(sdf, weight);
         }
-        updated_tsdf_voxel_map[key] = voxels.at(key);
+        updated_tsdf_voxel_map[key] = voxels_.at(key);
     }
 #if BUILD_VISUALIZER
     // Persistent distances are in metres; publish the complete observed map.
     std::vector<TsdfMarkerVoxel> snapshot;
-    snapshot.reserve(voxels.size());
-    for (const auto& [key, voxel] : voxels) {
+    snapshot.reserve(voxels_.size());
+    for (const auto& [key, voxel] : voxels_) {
         Point3D center;
         key.keyToCenter(center, resolution_);
         snapshot.push_back({center, voxel.getDistance(), voxel.getWeight()});
     }
     Visualizer::getInstance().publishPendingTsdf(snapshot);
+#endif
+}
+
+
+void tsdfMap::initSurface() {
+    surface_.clear();
+}
+
+void tsdfMap::getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf) {
+    // Unique (x, y) columns touched by this scan, keyed with z = 0.
+    std::unordered_set<VoxelKey, VoxelKeyHash> tsdf_xy;
+    for (const auto& [key, voxel] : updated_tsdf) {
+        tsdf_xy.insert(VoxelKey(key.getX(), key.getY(), 0));
+    }   
+
+    // Scan range in voxels: the full map height.
+    const VoxelIndex z_min = -map_bounds_.z();
+    const VoxelIndex z_max = map_bounds_.z() - 1;
+
+    for (const auto& xy_key : tsdf_xy) {
+        // Walk the column bottom-up through the full TSDF map. A surface lies
+        // between vertically adjacent observed voxels where the distance goes
+        // from negative (behind the surface) at z-1 to non-negative at z.
+        // Later (higher) crossings overwrite earlier ones, so the highest
+        // crossing in the column wins.
+        bool found = false;
+        float height = 0.0f;
+        bool have_below = false;
+        float d_below = 0.0f;
+
+        for (VoxelIndex z = z_min; z <= z_max; ++z) {
+            auto it = voxels_.find(VoxelKey(xy_key.getX(), xy_key.getY(), z));
+            if (it == voxels_.end()) {
+                have_below = false; // Unobserved gap: no crossing across it.
+                continue;
+            }
+
+            const float d = it->second.getDistance();
+            if (have_below && d_below < 0.0f && d >= 0.0f) {
+                // Linear interpolation of the zero level between the two centres.
+                const float z_below_center = (static_cast<float>(z - 1) + 0.5f) * resolution_;
+                const float t = d_below / (d_below - d); // in (0, 1]
+                height = z_below_center + t * resolution_;
+                found = true;
+            }
+            d_below = d;
+            have_below = true;
+        }
+
+        if (found) {
+            surface_[xy_key] = height;
+        } else {
+            surface_.erase(xy_key); // Column re-observed with no surface left.
+        }
+    }
+
+#if BUILD_VISUALIZER
+    // The marker is replaced on every publish, so send the whole surface.
+    std::vector<Point3D> surface_points;
+    surface_points.reserve(surface_.size());
+    for (const auto& [xy_key, height] : surface_) {
+        surface_points.emplace_back((static_cast<float>(xy_key.getX()) + 0.5f) * resolution_,
+                                    (static_cast<float>(xy_key.getY()) + 0.5f) * resolution_,
+                                    height);
+    }
+    Visualizer::getInstance().publishPendingSurface(surface_points);
 #endif
 }
