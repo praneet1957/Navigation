@@ -23,6 +23,12 @@ struct TsdfMarkerVoxel {
     float weight;
 };
 
+struct EsdfMarkerVoxel {
+    Point3D center;
+    float distance; // Signed metres.
+    bool observed;
+};
+
 class Visualizer {
 public:
     static Visualizer& getInstance();
@@ -33,11 +39,16 @@ public:
     void updateOccupancyVoxel(const std::array<int, 3>& key, const Point3D& center, bool occupied);
     // Flush accumulated leaf changes on the mapping thread at the configured interval.
     void publishPendingOccupancy(const std::vector<Point3D>& surface);
+    void publishPendingEsdf(const std::vector<EsdfMarkerVoxel>& voxels);
     void publishPendingTsdf(const std::vector<TsdfMarkerVoxel>& voxels);
+    // 2.5D surface points (cell centre x, y; surface height z), throttled independently.
+    void publishPendingSurface(const std::vector<Point3D>& surface);
 
     std::size_t publishOccupancy(const std::vector<OccupancyMarkerVoxel>& voxels,
                                 const std_msgs::msg::Header& header);
     std::size_t publishTsdf(const std::vector<TsdfMarkerVoxel>& voxels,
+                           const std_msgs::msg::Header& header);
+    std::size_t publishEsdf(const std::vector<EsdfMarkerVoxel>& voxels,
                            const std_msgs::msg::Header& header);
     std::size_t publishSurface(const std::vector<Point3D>& points,
                               const std_msgs::msg::Header& header);
@@ -49,13 +60,15 @@ private:
     static void publish(rclcpp::Publisher<Marker>& publisher, Marker& marker);
     // Retain the node for the lifetime of its publishers.
     std::shared_ptr<rclcpp::Node> node_;
-    rclcpp::Publisher<Marker>::SharedPtr occupied_, free_, tsdf_, surface_;
+    rclcpp::Publisher<Marker>::SharedPtr occupied_, free_, tsdf_, esdf_, surface_;
     float resolution_, truncation_;
     std::mutex occupancy_mutex_;
     std::map<std::array<int, 3>, OccupancyMarkerVoxel> occupancy_voxels_;
     std_msgs::msg::Header mapping_header_;
     std::chrono::steady_clock::time_point last_publish_{};
     std::chrono::steady_clock::time_point last_tsdf_publish_{};
+    std::chrono::steady_clock::time_point last_esdf_publish_{};
+    std::chrono::steady_clock::time_point last_surface_publish_{};
     std::chrono::milliseconds publish_period_{2000};
 };
 #endif

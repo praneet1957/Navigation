@@ -23,7 +23,7 @@ occupancy:
   log_odds_occupied: 0.85
 
 tsdf:
-  truncation_distance_m: 0.1 # Distance around the surface, in meters.
+  truncation_distance_m: 0.2 # Distance around the surface, in meters.
   measurement_weight: 1.0 # Confidence assigned to each valid observation.
   max_weight: 100.0 # Cap on accumulated voxel confidence.
 

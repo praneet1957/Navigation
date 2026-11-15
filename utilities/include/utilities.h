@@ -18,7 +18,7 @@ using Transformation = Eigen::Matrix4f;
 using VoxelIndex = int;
 
 
-inline int sign(float& x) {
+inline int sign(float x) {
     return (x > 0) - (x < 0);
 }
 

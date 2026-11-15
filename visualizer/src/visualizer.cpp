@@ -1,7 +1,9 @@
 #include "visualizer.h"
 #include "comm.h"
 #include "parameters.h"
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 Visualizer& Visualizer::getInstance() {
@@ -20,6 +22,7 @@ Visualizer::Visualizer() : node_(Comm::getInstance()) {
     free_ = node_->create_publisher<Marker>(prefix + "/free_unknown", qos);
     surface_ = node_->create_publisher<Marker>(prefix + "/elevation", qos);
     tsdf_ = node_->create_publisher<Marker>(prefix + "/tsdf", qos);
+    esdf_ = node_->create_publisher<Marker>(prefix + "/esdf", qos);
 }
 
 Visualizer::Marker Visualizer::makeMarker(
@@ -78,7 +81,31 @@ std::size_t Visualizer::publishSurface(
     auto marker = makeMarker(header, "elevation_surface");
     marker.scale.z = 0.02;
     marker.color.r = 0.2f; marker.color.g = 0.85f; marker.color.b = 0.3f;
-    for (const auto& point : points) append(marker, point);
+
+    // Colour range spans the heights in this snapshot.
+    float z_min = std::numeric_limits<float>::max();
+    float z_max = std::numeric_limits<float>::lowest();
+    for (const auto& point : points) {
+        if (!point.allFinite()) continue;
+        z_min = std::min(z_min, point.z());
+        z_max = std::max(z_max, point.z());
+    }
+    const float z_span = std::max(z_max - z_min, 1e-3f);
+
+    marker.points.reserve(points.size());
+    marker.colors.reserve(points.size());
+    for (const auto& point : points) {
+        if (!point.allFinite()) continue; // Keep points and colors aligned.
+        append(marker, point);
+        // Blue (low) -> cyan -> green -> yellow -> red (high).
+        const float t = std::clamp((point.z() - z_min) / z_span, 0.0f, 1.0f);
+        std_msgs::msg::ColorRGBA color;
+        color.a = 1.0f;
+        color.r = std::clamp(4.0f * t - 2.0f, 0.0f, 1.0f);
+        color.g = std::clamp(t < 0.5f ? 4.0f * t : 4.0f - 4.0f * t, 0.0f, 1.0f);
+        color.b = std::clamp(2.0f - 4.0f * t, 0.0f, 1.0f);
+        marker.colors.push_back(color);
+    }
     publish(*surface_, marker);
     return marker.points.size();
 }
@@ -118,4 +145,46 @@ void Visualizer::publishPendingOccupancy(const std::vector<Point3D>& surface) {
     publishOccupancy(snapshot, mapping_header_);
     publishSurface(surface, mapping_header_);
     last_publish_ = now;
+}
+
+std::size_t Visualizer::publishEsdf(
+    const std::vector<EsdfMarkerVoxel>& voxels, const std_msgs::msg::Header& header) {
+    auto marker = makeMarker(header, "esdf_distance_field");
+    for (const auto& voxel : voxels) {
+        if (!voxel.observed || !voxel.center.allFinite() || !std::isfinite(voxel.distance) ||
+            std::abs(voxel.distance) > truncation_) continue;
+        append(marker, voxel.center);
+        std_msgs::msg::ColorRGBA color;
+        color.a = 1.0f;
+        // Red inside, green at zero, blue outside; scaled to the visible band.
+        const float magnitude = std::min(std::abs(voxel.distance) / truncation_, 1.0f);
+        color.g = 1.0f - magnitude;
+        if (voxel.distance < 0) color.r = magnitude;
+        else color.b = magnitude;
+        marker.colors.push_back(color);
+    }
+    publish(*esdf_, marker);
+    return marker.points.size();
+}
+
+void Visualizer::publishPendingEsdf(const std::vector<EsdfMarkerVoxel>& voxels) {
+    std::lock_guard<std::mutex> lock(occupancy_mutex_);
+    const auto now = std::chrono::steady_clock::now();
+    if (mapping_header_.frame_id.empty() || now - last_esdf_publish_ < publish_period_) return;
+    const auto count = publishEsdf(voxels, mapping_header_);
+    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
+        "ESDF markers: %zu voxels within |distance| <= %.3f m, frame '%s'",
+        count, truncation_, mapping_header_.frame_id.c_str());
+    last_esdf_publish_ = now;
+}
+
+void Visualizer::publishPendingSurface(const std::vector<Point3D>& surface) {
+    std::lock_guard<std::mutex> lock(occupancy_mutex_);
+    const auto now = std::chrono::steady_clock::now();
+    if (mapping_header_.frame_id.empty() || now - last_surface_publish_ < publish_period_) return;
+    const auto count = publishSurface(surface, mapping_header_);
+    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
+        "Surface markers: %zu columns, frame '%s'",
+        count, mapping_header_.frame_id.c_str());
+    last_surface_publish_ = now;
 }
