@@ -36,6 +36,10 @@ void esdfMap::update(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>
         esdfVoxel& esdf = it->second;
 
         if (isFixed(tsdf)){
+            // Inside the TSDF band: the distance comes straight from the TSDF and
+            // propagation must never overwrite it.
+            esdf.setFixedStatus(true);
+            esdf.setParentDir(Eigen::Vector3i::Zero());
 
             if (esdf.getDistance() > tsdf.getDistance() || !esdf.isObserved()){
                 esdf.setObservedStatus(true);
@@ -50,6 +54,9 @@ void esdfMap::update(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>
 
         } else {
             if (esdf.isFixed()){
+                // Left the band: becomes a free voxel again and its dependants
+                // must be re-derived.
+                esdf.setFixedStatus(false);
                 esdf.setObservedStatus(true);
                 esdf.updateDistance(sign(tsdf.getDistance()) * truncation_distance_);
                 insertRaise(esdf);
@@ -100,8 +107,12 @@ void esdfMap::processRaiseQueue(){
         if (current == voxels_.end()) continue;
         esdfVoxel& esdf = current->second;
 
-        esdf.updateDistance(sign(esdf.getDistance()) * truncation_distance_);
-        esdf.setParentDir(Eigen::Vector3i::Zero());
+        // A fixed voxel keeps its TSDF distance; it is only here so that the
+        // voxels that derived their distance from it get invalidated below.
+        if (!esdf.isFixed()) {
+            esdf.updateDistance(sign(esdf.getDistance()) * truncation_distance_);
+            esdf.setParentDir(Eigen::Vector3i::Zero());
+        }
 
         std::vector<Neighbor> neighbors;
         esdf.getNeighbors(map_bounds_, neighbors);
