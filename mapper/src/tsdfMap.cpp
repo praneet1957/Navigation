@@ -18,7 +18,7 @@ tsdfMap::tsdfMap(){
 }
 
 void tsdfMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor){
-    std::unordered_map<std::string, TsdfVoxelKeySet> voxel_map;
+    std::unordered_map<std::string, TsdfVoxelMap> voxel_map;
     voxel_map["tsdf"];
     const Point3D sensor_origin = world_T_sensor.block<3, 1>(0, 3);
     std::vector<Point3D> world_points;
@@ -38,19 +38,20 @@ void tsdfMap::processPointCloud(const std::vector<Point3D>& point_cloud, const T
 }
 
 
-void tsdfMap::update(std::unordered_map<std::string, TsdfVoxelKeySet>& voxel_map, std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf_voxel_map ){
+void tsdfMap::update(std::unordered_map<std::string, TsdfVoxelMap>& voxel_map, std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf_voxel_map ){
     // Lets assume linear tape off for now;
     updated_tsdf_voxel_map.clear();
 
-    for(auto& voxel : voxel_map["tsdf"]){
-        float sdf = voxel.getDistance();
+    for(const auto& [key, sample] : voxel_map["tsdf"]){
+        // sample holds this scan's fused distance and its accumulated weight
+        // (one measurement weight per ray that crossed the voxel).
+        const float sdf = sample.getDistance();
         if (sdf < - truncation_distance_){
             continue;
         }
-        const VoxelKey& key = voxel;
         auto it = voxels_.find(key);
 
-        const float weight = params_->getTsdfMeasurementWeight();
+        const float weight = sample.getWeight();
 
         if (it == voxels_.end()){
             voxels_[key] = tsdfVoxel(key, weight, sdf);

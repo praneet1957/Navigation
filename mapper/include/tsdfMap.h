@@ -25,7 +25,7 @@ class tsdfMap : public Mapper {
 
         void processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor) override;
 
-        void update(std::unordered_map<std::string, TsdfVoxelKeySet>& voxel_map,  std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf_voxel_map);
+        void update(std::unordered_map<std::string, TsdfVoxelMap>& voxel_map,  std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf_voxel_map);
 
         // 2.5D height map from TSDF zero crossings (positive above -> negative below),
         // taking the highest crossing in each (x, y) column.

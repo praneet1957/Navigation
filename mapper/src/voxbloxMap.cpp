@@ -9,7 +9,7 @@ voxbloxMap::voxbloxMap(){
 }
 
 void voxbloxMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor){
-    std::unordered_map<std::string, TsdfVoxelKeySet> voxel_map;
+    std::unordered_map<std::string, TsdfVoxelMap> voxel_map;
     std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash> updated_tsdf_voxel_map;
     voxel_map["tsdf"];
     std::vector<Point3D> transformed_points;

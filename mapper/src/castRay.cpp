@@ -69,8 +69,14 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
 
                         // Store positive free-space distances clamped to truncation.
                         const float distance = std::min(sdf, truncation_distance_);
-                        voxel_map["tsdf"].emplace(
-                            curr_key, params_->getTsdfMeasurementWeight(), distance);
+                        // Several rays can cross the same voxel in one scan: fuse
+                        // each sample rather than dropping all but the first.
+                        const float weight = params_->getTsdfMeasurementWeight();
+                        auto [it, inserted] = voxel_map["tsdf"].try_emplace(
+                            curr_key, curr_key, weight, distance);
+                        if (!inserted) {
+                            it->second.updateVoxel(distance, weight);
+                        }
 
                         return true;
                     }
@@ -143,7 +149,7 @@ template void CastRay::castRay<VoxelKeySet>(
     const Point3D&, const Point3D&,
     std::unordered_map<std::string, VoxelKeySet>&);
 #elif MAPPER_BACKEND == 1
-template void CastRay::castRay<TsdfVoxelKeySet>(
+template void CastRay::castRay<TsdfVoxelMap>(
     const Point3D&, const Point3D&,
-    std::unordered_map<std::string, TsdfVoxelKeySet>&);
+    std::unordered_map<std::string, TsdfVoxelMap>&);
 #endif

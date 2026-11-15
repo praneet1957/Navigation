@@ -2,6 +2,7 @@
 #define TSDF_VOX
 
 #include <iostream>
+#include <unordered_map>
 #include <unordered_set>
 #include "utilities.h"
 #include "parameters.h"
@@ -34,6 +35,8 @@ class tsdfVoxel : public VoxelKey {
 
 
 using TsdfVoxelKeyHash = VoxelKeyHash;
-using TsdfVoxelKeySet = std::unordered_set<tsdfVoxel, TsdfVoxelKeyHash>;
+// Per-scan TSDF samples: one entry per voxel, with every ray's sample fused in
+// (weighted mean distance, summed weight) instead of keeping only the first.
+using TsdfVoxelMap = std::unordered_map<VoxelKey, tsdfVoxel, TsdfVoxelKeyHash>;
 
 #endif
