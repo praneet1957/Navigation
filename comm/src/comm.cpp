@@ -28,6 +28,11 @@ void Comm::startSubscriptions() {
         [this](sensor_msgs::msg::Imu::ConstSharedPtr imu) {
             imuCallback(imu);
         });
+
+    goal_sub_ = create_subscription<geometry_msgs::msg::PoseStamped>( parameters_->getGoalTopic(), rclcpp::SensorDataQoS(),
+        [this](geometry_msgs::msg::PoseStamped::ConstSharedPtr goal) {
+            goalCallback(goal);
+        });
 }
 
 void Comm::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSharedPtr cloud) {
@@ -56,6 +61,13 @@ void Comm::imuCallback(sensor_msgs::msg::Imu::ConstSharedPtr imu) {
             //   << imu->orientation.w << ")" << std::endl;
 }
 
+void Comm::goalCallback(geometry_msgs::msg::PoseStamped::ConstSharedPtr goal) {
+    std::lock_guard<std::mutex> lock(goal_mutex_);
+    goal_ = goal;
+    // std::cout << "Received goal with position: (" << goal->pose.position.x << ", "
+    //           << goal->pose.position.y << ", " << goal->pose.position.z << ")" << std::endl;
+}
+
 sensor_msgs::msg::PointCloud2::ConstSharedPtr Comm::getPointCloud() const {
     std::lock_guard<std::mutex> lock(pointcloud_mutex_);
     return pointcloud_;
@@ -66,3 +78,7 @@ nav_msgs::msg::Odometry::ConstSharedPtr Comm::getOdometry() const {
     return odometry_;
 }
 
+geometry_msgs::msg::PoseStamped::ConstSharedPtr Comm::getGoal() const {
+    std::lock_guard<std::mutex> lock(goal_mutex_);
+    return goal_;
+}

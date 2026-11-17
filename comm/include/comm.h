@@ -9,6 +9,7 @@
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <sensor_msgs/msg/imu.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
 #include "parameters.h"
 #include "utilities.h"
 
@@ -31,17 +32,22 @@ public:
 
     nav_msgs::msg::Odometry::ConstSharedPtr getOdometry() const;
 
+    geometry_msgs::msg::PoseStamped::ConstSharedPtr getGoal() const;
+
 private:
     rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr pointcloud_sub_;
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometry_sub_;
     rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_sub_;
+    rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr goal_sub_;
 
     mutable std::mutex pointcloud_mutex_;
     mutable std::mutex odometry_mutex_;
     mutable std::mutex imu_mutex_;
+    mutable std::mutex goal_mutex_;
     sensor_msgs::msg::PointCloud2::ConstSharedPtr pointcloud_;
     nav_msgs::msg::Odometry::ConstSharedPtr odometry_;
     sensor_msgs::msg::Imu::ConstSharedPtr imu_;
+    geometry_msgs::msg::PoseStamped::ConstSharedPtr goal_;
     std::shared_ptr<Parameter> parameters_;
     static std::shared_ptr<Comm> comm_instance_;
 
@@ -52,6 +58,8 @@ private:
     void odometryCallback(nav_msgs::msg::Odometry::ConstSharedPtr odom);
 
     void imuCallback(sensor_msgs::msg::Imu::ConstSharedPtr imu);
+
+    void goalCallback(geometry_msgs::msg::PoseStamped::ConstSharedPtr goal);
 };
 
 #endif 
