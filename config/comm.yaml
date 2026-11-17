@@ -4,6 +4,7 @@ topics:
   imu: /imu
   points: /lidar/points
   octree: /mapping/octree
+  goal: /goal_pose # RViz "2D Goal Pose" tool.
 
 # Map dimensions and resolution. Bounds are half-extents in meters;
 # center_voxels is expressed in voxel indices.
@@ -39,9 +40,25 @@ sensor:
 
 robot:
   height_m: 0.5 # Set to the robot's physical height in meters.
+  # Voxels inside the robot body are marked free (sdf = truncation distance) every scan.
+  clear_footprint: true
+  # Box footprint centred on the robot frame; set length_m = width_m for a square.
+  length_m: 0.281 # Extent along the robot's x (forward) axis, in meters.
+  width_m: 0.306 # Extent along the robot's y (left) axis, in meters.
+  ground_clearance_m: 0.05 # Leave voxels this close to the ground untouched so the floor surface stays intact.
+
+planner:
+  max_traversal_height_m: 0.5 # Max surface height change between neighbouring cells, in meters.
+  min_obstacle_distance_m: 0.5 # Cells with ESDF distance below this are not traversable, in meters.
+  a_star:
+    distance_weight: 1.0 # Weight on travelled distance in the edge cost.
+    height_weight: 1.0 # Weight on surface height change in the edge cost.
+    neighbor_distance_weight: 1.0 # Weight on the neighbour's ESDF distance in the edge cost.
 
 navigation:
   mapper_period_ms: 500
+  planner_period_ms: 1000
+  goal_publish_interval_sec: 1.0 # Goals with stamps closer than this to the last one are not treated as new.
 
 visualizer:
   period_ms: 2000 # Publish markers at 0.5 Hz, independently of mapping.
