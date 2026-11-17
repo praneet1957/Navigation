@@ -25,6 +25,9 @@ class tsdfVoxel : public VoxelKey {
 
         void updateVoxel(const float& observed_tsdf, const float& observed_weight) ;
 
+        // Overwrite the distance without fusing, e.g. to force known-free space.
+        void setDistance(const float d) { distance = d; }
+
         ~tsdfVoxel() = default;
 
     private:
