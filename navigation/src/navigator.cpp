@@ -3,6 +3,7 @@
 Navigator::Navigator() {
     params_ = Parameter::getInstance();
     comm_ = Comm::getInstance();
+
 #if MAPPER_BACKEND==0
     mapper_ = OccupancyMap::getInstance();
 #if BUILD_VISUALIZER
@@ -11,6 +12,8 @@ Navigator::Navigator() {
 
 #elif MAPPER_BACKEND == 1
     mapper_ = voxbloxMap::getInstance();
+    voxblox_map_ = std::static_pointer_cast<voxbloxMap>(mapper_);
+    planner_ = AStar::getInstance();
 #if BUILD_VISUALIZER
     Visualizer::getInstance();
 #endif
@@ -25,6 +28,11 @@ Navigator::Navigator() {
     
     flg_run_mapper_ = true;
     mapper_thread_ = std::thread(&Navigator::runMapper, this);
+#if MAPPER_BACKEND == 1
+    // The planner reads the ESDF surface, which only the TSDF/ESDF backend provides.
+    flg_run_planner_ = true;
+    planner_thread_ = std::thread(&Navigator::runPlanner, this);
+#endif
 
 }
 
@@ -32,10 +40,14 @@ Navigator::~Navigator() {
     {
         std::lock_guard<std::mutex> lock(stop_mutex_);
         flg_run_mapper_.store(false);
+        flg_run_planner_.store(false);
     }
     stop_cv_.notify_all();
     if (mapper_thread_.joinable()) {
         mapper_thread_.join();
+    }
+    if (planner_thread_.joinable()) {
+        planner_thread_.join();
     }
 
 }
@@ -95,7 +107,10 @@ void Navigator::runMapper() {
                 Visualizer::getInstance().setMappingHeader(header);
 #endif
                 profiler_->start("processPointCloud");
+        {
+                std::unique_lock<std::mutex> lock(mapper_mutex_);
                 mapper_->processPointCloud(points, world_T_lidar);
+        }
                 profiler_->stop("processPointCloud");
 
             }
@@ -110,6 +125,88 @@ void Navigator::runMapper() {
 
 
     profiler_->printSummary(std::cout);
+}
+
+
+void Navigator::runPlanner(){
+    double last_goal_published_time = -1.0; // No goal seen yet.
+    bool flg_new_goal = false;
+    Point3D goal_position_;
+    Quaternion goal_attitude_;
+    Transformation world_T_robot;
+    std::unordered_map<VoxelKey, std::pair<float,float>, VoxelKeyHash> surface_map;
+    std::vector<VoxelKey> path;
+
+    while(flg_run_planner_.load()){
+        try{
+            std::this_thread::sleep_for(std::chrono::milliseconds(params_->getPlannerPeriodMs()));
+            auto goal = comm_->getGoal();
+            if(!goal){
+                RCLCPP_WARN_THROTTLE(
+                    comm_->get_logger(), *comm_->get_clock(), 5000,
+                    "Waiting for goal on %s",
+                    params_->getGoalTopic().c_str());
+                continue;
+            }
+
+            auto odometry = comm_->getOdometry();
+            if (!odometry) {
+                RCLCPP_WARN_THROTTLE(
+                    comm_->get_logger(), *comm_->get_clock(), 5000,
+                    "Waiting for odometry to plan from");
+                continue;
+            }
+            odometryToPose(odometry, world_T_robot);
+            const Point3D start_position = world_T_robot.block<3, 1>(0, 3);
+
+            const double goal_stamp_sec = rclcpp::Time(goal->header.stamp).seconds();
+            flg_new_goal = last_goal_published_time < 0.0 ||
+                           goal_stamp_sec - last_goal_published_time >=
+                               params_->getGoalPublishIntervalSec();
+            last_goal_published_time = goal_stamp_sec;
+
+            poseStampedToPose(goal, goal_position_, goal_attitude_);
+
+            {
+                std::unique_lock<std::mutex> lock(mapper_mutex_);
+#if MAPPER_BACKEND == 1
+                // A* replans from scratch, so it always needs the full surface.
+                // copyUpdatedSurfaceSnapshot (changed cells only) is for D* Lite.
+                voxblox_map_->copySurfaceSnapshot(surface_map);
+#else
+                throw std::runtime_error("Planner requires the TSDF/ESDF backend (MAPPER_BACKEND=1)");
+#endif
+            }
+
+            if(planner_->planPath(surface_map, start_position, goal_position_, flg_new_goal)){
+                planner_->getPath(path);
+            } else {
+                path.clear(); // Publish an empty path so RViz drops the stale one.
+            }
+
+#if BUILD_VISUALIZER
+            // Keys -> world points, lifted just above the surface so the line is visible.
+            std::vector<Point3D> world_path;
+            world_path.reserve(path.size());
+            for (const auto& key : path) {
+                Point3D point;
+                key.keyToCenter(point, resolution_);
+                const auto it = surface_map.find(VoxelKey(key.getX(), key.getY(), 0));
+                if (it != surface_map.end()) point.z() = it->second.first + 0.05f;
+                world_path.push_back(point);
+            }
+            Visualizer::getInstance().publishPath(world_path);
+#endif
+
+        } catch(const std::exception& e){
+            RCLCPP_WARN_THROTTLE(comm_->get_logger(), *comm_->get_clock(), 5000,
+                                 "Planning update failed: %s", e.what());
+        } catch(...){
+            RCLCPP_WARN_THROTTLE(comm_->get_logger(), *comm_->get_clock(), 5000,
+                                 "Planning update failed with an unknown error");
+        }
+    }
+
 }
 
 
