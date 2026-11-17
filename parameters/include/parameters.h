@@ -26,6 +26,8 @@ class Parameter {
 
         std::string getOctreeTopic() const { return octree_topic_; }
 
+        std::string getGoalTopic() const { return goal_topic_; }
+
         float getResolution() const { return resolution_; }
 
         float getRange() const { return range_; }
@@ -51,6 +53,15 @@ class Parameter {
 
         float getRobotHeight() const { return robot_height_; }
 
+        // Robot body footprint, used to mark the space the robot occupies as free.
+        bool getClearRobotFootprint() const { return clear_robot_footprint_; }
+
+        float getRobotLength() const { return robot_length_; }
+
+        float getRobotWidth() const { return robot_width_; }
+
+        float getRobotGroundClearance() const { return robot_ground_clearance_; }
+
         Voxel3D getMapCenterInVoxels() const { return map_center_; }
 
         Vec3D getMapBounds() const { return map_bounds_; }
@@ -63,9 +74,23 @@ class Parameter {
 
         int getMapperPeriodMs() const { return mapper_period_ms_; }
 
+        int getPlannerPeriodMs() const { return planner_period_ms_; }
+
+        double getGoalPublishIntervalSec() const { return goal_publish_interval_sec_; }
+
         int getVisualizerPeriodMs() const { return visualizer_period_ms_; }
 
         int getVisualizerHistoryDepth() const { return visualizer_history_depth_; }
+
+        float getMaxTraversalHeight() const { return max_traversal_height_; }
+
+        float getMinObstacleDistance() const { return min_obstacle_distance_; }
+
+        float getAStarHeightWeight() const { return a_star_height_weight_; }
+
+        float getAStarDistanceWeight() const { return a_star_distance_weight_; }
+
+        float getAStarNeighborDistanceWeight() const { return a_star_neighbor_distance_weight_; }
 
 
     private:
@@ -74,6 +99,7 @@ class Parameter {
         std::string imu_topic_;
         std::string pointcloud_topic_;
         std::string octree_topic_;
+        std::string goal_topic_ = "/goal_pose";
         std::string comm_config_file_;
         float resolution_;
         float range_;
@@ -85,6 +111,8 @@ class Parameter {
         float log_odds_occupied_;
         Transformation robot_T_lidar_;
         int mapper_period_ms_;
+        int planner_period_ms_ = 1000;
+        double goal_publish_interval_sec_ = 1.0;
         int visualizer_history_depth_;
         int visualizer_period_ms_ = 2000;
 
@@ -93,10 +121,20 @@ class Parameter {
         float multi_height_noise_ = 9.0e-7f;
 
         float robot_height_ = 0.0f;
+        bool clear_robot_footprint_ = true;
+        float robot_length_ = 0.281f;
+        float robot_width_ = 0.306f;
+        float robot_ground_clearance_ = 0.05f;
 
         float tsdf_truncation_distance_ = 0.2f;
         float tsdf_measurement_weight_ = 1.0f;
         float tsdf_max_weight_ = 100.0f;
+
+        float max_traversal_height_ = 0.5f;
+        float min_obstacle_distance_ = 0.5f;
+        float a_star_height_weight_ = 1.0f;
+        float a_star_distance_weight_ = 1.0f;
+        float a_star_neighbor_distance_weight_ = 1.0f;
 
         void loadParameters();
 

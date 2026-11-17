@@ -44,6 +44,7 @@ void Parameter::loadFromYAML(const std::string& filename) {
         imu_topic_ = topics["imu"].as<std::string>();
         pointcloud_topic_ = topics["points"].as<std::string>();
         octree_topic_ = topics["octree"].as<std::string>();
+        goal_topic_ = topics["goal"].as<std::string>("/goal_pose");
 
         const auto& map = config["map"];
         resolution_ = map["resolution"].as<float>();
@@ -116,11 +117,53 @@ void Parameter::loadFromYAML(const std::string& filename) {
         if (!std::isfinite(robot_height_) || robot_height_ < 0.0f) {
             throw std::runtime_error("Robot height must be finite and non-negative");
         }
+        if (robot) {
+            clear_robot_footprint_ = robot["clear_footprint"].as<bool>(true);
+            robot_length_ = robot["length_m"].as<float>(0.281f);
+            robot_width_ = robot["width_m"].as<float>(0.306f);
+            robot_ground_clearance_ = robot["ground_clearance_m"].as<float>(0.05f);
+        }
+        if (!std::isfinite(robot_length_) || robot_length_ <= 0.0f ||
+            !std::isfinite(robot_width_) || robot_width_ <= 0.0f ||
+            !std::isfinite(robot_ground_clearance_) || robot_ground_clearance_ < 0.0f) {
+            throw std::runtime_error("Robot length and width must be positive, "
+                                     "ground clearance non-negative");
+        }
+
+        const auto planner = config["planner"];
+        if (planner) {
+            max_traversal_height_ = planner["max_traversal_height_m"].as<float>(0.5f);
+            min_obstacle_distance_ = planner["min_obstacle_distance_m"].as<float>(0.5f);
+            const auto a_star = planner["a_star"];
+            if (a_star) {
+                a_star_height_weight_ = a_star["height_weight"].as<float>(1.0f);
+                a_star_distance_weight_ = a_star["distance_weight"].as<float>(1.0f);
+                a_star_neighbor_distance_weight_ =
+                    a_star["neighbor_distance_weight"].as<float>(1.0f);
+            }
+        }
+        if (!std::isfinite(max_traversal_height_) || max_traversal_height_ <= 0.0f ||
+            !std::isfinite(min_obstacle_distance_) || min_obstacle_distance_ < 0.0f ||
+            !std::isfinite(a_star_height_weight_) || a_star_height_weight_ < 0.0f ||
+            !std::isfinite(a_star_distance_weight_) || a_star_distance_weight_ < 0.0f ||
+            !std::isfinite(a_star_neighbor_distance_weight_) ||
+            a_star_neighbor_distance_weight_ < 0.0f) {
+            throw std::runtime_error("Invalid planner settings: max_traversal_height_m must be "
+                                     "positive, other values finite and non-negative");
+        }
 
         const auto& navigation = config["navigation"];
         mapper_period_ms_ = navigation["mapper_period_ms"].as<int>();
         if (mapper_period_ms_ <= 0) {
             throw std::runtime_error("Mapper period must be positive");
+        }
+        planner_period_ms_ = navigation["planner_period_ms"].as<int>(1000);
+        if (planner_period_ms_ <= 0) {
+            throw std::runtime_error("Planner period must be positive");
+        }
+        goal_publish_interval_sec_ = navigation["goal_publish_interval_sec"].as<double>(1.0);
+        if (!std::isfinite(goal_publish_interval_sec_) || goal_publish_interval_sec_ < 0.0) {
+            throw std::runtime_error("Goal publish interval must be finite and non-negative");
         }
 
         visualizer_period_ms_ = config["visualizer"]["period_ms"].as<int>(2000);
