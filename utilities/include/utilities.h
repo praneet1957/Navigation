@@ -3,6 +3,7 @@
 #include <Eigen/Dense>
 #include <nav_msgs/msg/odometry.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -26,5 +27,7 @@ inline int sign(float x) {
 void pointCloudToVector(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& cloud, std::vector<Point3D>& points);
 
 void odometryToPose(const nav_msgs::msg::Odometry::ConstSharedPtr& odom, Transformation& transform);
+
+void poseStampedToPose(const geometry_msgs::msg::PoseStamped::ConstSharedPtr& pose_stamped, Point3D& position, Quaternion& attitude);     
 
 #endif

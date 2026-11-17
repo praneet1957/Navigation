@@ -94,3 +94,18 @@ void odometryToPose(
     transform(1, 3) = static_cast<Scalar>(position.y);
     transform(2, 3) = static_cast<Scalar>(position.z);
 }
+
+void poseStampedToPose(
+    const geometry_msgs::msg::PoseStamped::ConstSharedPtr& pose_stamped,
+     Point3D& position, Quaternion& attitude)
+{
+    if (!pose_stamped) {
+        throw std::runtime_error("PoseStamped message is null");
+    }
+
+    const auto& pos = pose_stamped->pose.position;
+    const auto& ori = pose_stamped->pose.orientation;   
+
+    position = Point3D(pos.x, pos.y, pos.z);
+    attitude = Quaternion(ori.w, ori.x, ori.y, ori.z);  
+}
