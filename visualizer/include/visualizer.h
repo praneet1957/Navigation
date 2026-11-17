@@ -9,6 +9,7 @@
 #include <vector>
 #include <std_msgs/msg/header.hpp>
 #include <visualization_msgs/msg/marker.hpp>
+#include <nav_msgs/msg/path.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include "utilities.h"
 
@@ -52,6 +53,11 @@ public:
                            const std_msgs::msg::Header& header);
     std::size_t publishSurface(const std::vector<Point3D>& points,
                               const std_msgs::msg::Header& header);
+    // Global path as world points, published unthrottled; an empty path clears RViz.
+    std::size_t publishPath(const std::vector<Point3D>& path,
+                           const std_msgs::msg::Header& header);
+    // Same, using the mapping header; skipped until setMappingHeader has run.
+    std::size_t publishPath(const std::vector<Point3D>& path);
 private:
     Visualizer();
     using Marker = visualization_msgs::msg::Marker;
@@ -61,6 +67,7 @@ private:
     // Retain the node for the lifetime of its publishers.
     std::shared_ptr<rclcpp::Node> node_;
     rclcpp::Publisher<Marker>::SharedPtr occupied_, free_, tsdf_, esdf_, surface_;
+    rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr global_path_;
     float resolution_, truncation_;
     std::mutex occupancy_mutex_;
     std::map<std::array<int, 3>, OccupancyMarkerVoxel> occupancy_voxels_;

@@ -23,6 +23,7 @@ Visualizer::Visualizer() : node_(Comm::getInstance()) {
     surface_ = node_->create_publisher<Marker>(prefix + "/elevation", qos);
     tsdf_ = node_->create_publisher<Marker>(prefix + "/tsdf", qos);
     esdf_ = node_->create_publisher<Marker>(prefix + "/esdf", qos);
+    global_path_ = node_->create_publisher<nav_msgs::msg::Path>(prefix + "/global_path", qos);
 }
 
 Visualizer::Marker Visualizer::makeMarker(
@@ -108,6 +109,47 @@ std::size_t Visualizer::publishSurface(
     }
     publish(*surface_, marker);
     return marker.points.size();
+}
+
+std::size_t Visualizer::publishPath(
+    const std::vector<Point3D>& path, const std_msgs::msg::Header& header) {
+    if (header.frame_id.empty()) throw std::invalid_argument("Path frame_id must not be empty");
+    nav_msgs::msg::Path msg;
+    msg.header = header;
+    msg.poses.reserve(path.size());
+    for (const auto& point : path) {
+        if (!point.allFinite()) continue;
+        geometry_msgs::msg::PoseStamped pose;
+        pose.header = header;
+        pose.pose.position.x = point.x();
+        pose.pose.position.y = point.y();
+        pose.pose.position.z = point.z();
+        pose.pose.orientation.w = 1.0;
+        msg.poses.push_back(pose);
+    }
+    // Face each pose along the path so RViz pose arrows are meaningful.
+    for (std::size_t i = 0; i + 1 < msg.poses.size(); ++i) {
+        const auto& a = msg.poses[i].pose.position;
+        const auto& b = msg.poses[i + 1].pose.position;
+        const double yaw = std::atan2(b.y - a.y, b.x - a.x);
+        msg.poses[i].pose.orientation.z = std::sin(yaw / 2.0);
+        msg.poses[i].pose.orientation.w = std::cos(yaw / 2.0);
+    }
+    if (msg.poses.size() >= 2) {
+        msg.poses.back().pose.orientation = msg.poses[msg.poses.size() - 2].pose.orientation;
+    }
+    global_path_->publish(msg);
+    return msg.poses.size();
+}
+
+std::size_t Visualizer::publishPath(const std::vector<Point3D>& path) {
+    std_msgs::msg::Header header;
+    {
+        std::lock_guard<std::mutex> lock(occupancy_mutex_);
+        header = mapping_header_;
+    }
+    if (header.frame_id.empty()) return 0;
+    return publishPath(path, header);
 }
 
 void Visualizer::setMappingHeader(const std_msgs::msg::Header& header) {
