@@ -29,14 +29,23 @@ class esdfMap : public Mapper {
 
         void update(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& tsdf_map);
 
+        void getSurface(const std::unordered_map<VoxelKey, float, VoxelKeyHash>& updated_tsdf_surface_map, std::unordered_map<VoxelKey, std::pair<float,float>, VoxelKeyHash>& updated_esdf_surface_map);
+
         const std::unordered_map<VoxelKey, esdfVoxel, VoxelKeyHash>& getVoxels() const {
             return voxels_;
+        }
+
+        void getSurfaceMap(std::unordered_map<VoxelKey, std::pair<float,float>, VoxelKeyHash>& surface_map) const {
+            surface_map = surface_;
         }
 
     private:
         // std::shared_ptr<Profiler> profiler_ = Profiler::getInstance();
         std::shared_ptr<Parameter> params_;
         std::unordered_map<VoxelKey, esdfVoxel, VoxelKeyHash> voxels_;
+        // the pair <float,float> is <height, distance>
+        std::unordered_map<VoxelKey, std::pair<float,float>, VoxelKeyHash> surface_;
+
         static std::shared_ptr<esdfMap> esdf_map_;
         CastRay cast_ray_;
         float resolution_ = 0.0f;
