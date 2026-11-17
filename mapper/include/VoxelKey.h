@@ -69,6 +69,26 @@ class VoxelKey {
             }
         }
 
+        void getInPlaneNeighbors(
+            const Eigen::Vector3i& map_bounds,
+            std::vector<VoxelKey>& neighbors) const
+        {
+            neighbors.clear();
+            neighbors.reserve(8);
+
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (std::abs(x_ + dx) > map_bounds.x()) continue;
+
+                for (int dy = -1; dy <= 1; ++dy) {
+                    if (std::abs(y_ + dy) > map_bounds.y()) continue;
+                    if (dx == 0 && dy == 0) continue;
+
+                    neighbors.emplace_back(
+                        VoxelKey(x_ + dx, y_ + dy, z_));
+                }
+            }
+        }
+
         ~VoxelKey() = default;
 
 
