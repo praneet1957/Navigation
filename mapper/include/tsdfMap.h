@@ -31,13 +31,21 @@ class tsdfMap : public Mapper {
         // taking the highest crossing in each (x, y) column.
         // surface_[VoxelKey(x, y, 0)] holds the height in metres; absent if none.
         // Recomputes surface_ for every (x, y) column touched by updated_tsdf.
-        void getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf);
+        void getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf, std::unordered_map<VoxelKey, float, VoxelKeyHash>& updated_surface_map);
 
         void getSurfaceMap(std::unordered_map<VoxelKey, float, VoxelKeyHash>& surface_map) const {
             surface_map = surface_;
         }
 
         const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& getVoxels() const { return voxels_; }
+
+        // Marks every voxel inside the robot's box footprint as free (sdf = truncation
+        // distance), from ground clearance up to the robot height, and adds the touched
+        // voxels to updated_tsdf_voxel_map so the surface and ESDF see the change.
+        // Takes the sensor pose and converts it to the robot pose internally.
+        // Call after update(), which clears updated_tsdf_voxel_map.
+        void clearRobotFootprint(const Transformation& world_T_sensor,
+                                 std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf_voxel_map);
 
     private:
         std::shared_ptr<Profiler> profiler_ = Profiler::getInstance();
@@ -48,6 +56,11 @@ class tsdfMap : public Mapper {
         float resolution_ = 0.0f;
         float truncation_distance_ = 0;
         float robot_height_ = 0.0f;
+        bool clear_robot_footprint_ = true;
+        float robot_length_ = 0.0f;
+        float robot_width_ = 0.0f;
+        float robot_ground_clearance_ = 0.0f;
+        Transformation lidar_T_robot_ = Transformation::Identity();
         Eigen::Vector3i map_bounds_ = Eigen::Vector3i::Zero(); // Half-extents in voxels.
         // Surface height in metres per (x, y) column, keyed with z = 0.
         std::unordered_map<VoxelKey, float, VoxelKeyHash> surface_;

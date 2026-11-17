@@ -13,8 +13,71 @@ tsdfMap::tsdfMap(){
     truncation_distance_ = params_->getTruncationDistance();
     resolution_ = params_->getResolution();
     robot_height_ = params_->getRobotHeight();
+    clear_robot_footprint_ = params_->getClearRobotFootprint();
+    robot_length_ = params_->getRobotLength();
+    robot_width_ = params_->getRobotWidth();
+    robot_ground_clearance_ = params_->getRobotGroundClearance();
+    lidar_T_robot_ = params_->getRobotToLidarTransform().inverse();
     map_bounds_ = (params_->getMapBounds() / resolution_).cast<int>();
     initSurface();
+}
+
+void tsdfMap::clearRobotFootprint(const Transformation& world_T_sensor,
+                                  std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf_voxel_map) {
+    if (!clear_robot_footprint_ || robot_height_ <= robot_ground_clearance_) return;
+
+    // The sensor is offset from the robot frame (and sits above the ground), so
+    // recover the robot pose before placing the footprint.
+    const Transformation world_T_robot = world_T_sensor * lidar_T_robot_;
+
+    const Eigen::Matrix3f world_R_robot = world_T_robot.block<3, 3>(0, 0);
+    const Point3D robot_origin = world_T_robot.block<3, 1>(0, 3);
+    const float half_length = 0.5f * robot_length_;
+    const float half_width = 0.5f * robot_width_;
+
+    // The robot frame origin is taken as ground level. Voxels below the clearance are
+    // left alone so the floor's zero crossing (and so the surface under the robot) survives.
+    const float z_low = robot_origin.z() + robot_ground_clearance_;
+    const float z_high = robot_origin.z() + robot_height_;
+
+    // Axis-aligned world bounds of the (possibly rotated) box, in voxels.
+    const float reach = std::sqrt(half_length * half_length + half_width * half_width);
+    const auto to_index = [this](float v) {
+        return static_cast<VoxelIndex>(std::floor(v / resolution_));
+    };
+    const VoxelIndex x_min = std::max(to_index(robot_origin.x() - reach), -map_bounds_.x());
+    const VoxelIndex x_max = std::min(to_index(robot_origin.x() + reach), map_bounds_.x() - 1);
+    const VoxelIndex y_min = std::max(to_index(robot_origin.y() - reach), -map_bounds_.y());
+    const VoxelIndex y_max = std::min(to_index(robot_origin.y() + reach), map_bounds_.y() - 1);
+    const VoxelIndex z_min = std::max(to_index(z_low), -map_bounds_.z());
+    const VoxelIndex z_max = std::min(to_index(z_high), map_bounds_.z() - 1);
+
+    const float free_weight = params_->getTsdfMeasurementWeight();
+
+    for (VoxelIndex x = x_min; x <= x_max; ++x) {
+        for (VoxelIndex y = y_min; y <= y_max; ++y) {
+            // Test the column centre against the box in the robot frame.
+            const Point3D column_center((static_cast<float>(x) + 0.5f) * resolution_,
+                                        (static_cast<float>(y) + 0.5f) * resolution_,
+                                        robot_origin.z());
+            const Point3D in_robot = world_R_robot.transpose() * (column_center - robot_origin);
+            if (std::abs(in_robot.x()) > half_length || std::abs(in_robot.y()) > half_width) continue;
+
+            for (VoxelIndex z = z_min; z <= z_max; ++z) {
+                const float z_center = (static_cast<float>(z) + 0.5f) * resolution_;
+                if (z_center < z_low || z_center > z_high) continue;
+
+                const VoxelKey key(x, y, z);
+                auto it = voxels_.find(key);
+                if (it == voxels_.end()) {
+                    it = voxels_.emplace(key, tsdfVoxel(key, free_weight, truncation_distance_)).first;
+                } else {
+                    it->second.setDistance(truncation_distance_);
+                }
+                updated_tsdf_voxel_map[key] = it->second;
+            }
+        }
+    }
 }
 
 void tsdfMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor){
@@ -34,6 +97,11 @@ void tsdfMap::processPointCloud(const std::vector<Point3D>& point_cloud, const T
     std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash> updated_voxels;
     update(voxel_map, updated_voxels);
     profiler_->stop("updateTSDFMap");
+
+    // Space occupied by the robot body is free; must run after update().
+    profiler_->start("clearRobotFootprint");
+    clearRobotFootprint(world_T_sensor, updated_voxels);
+    profiler_->stop("clearRobotFootprint");
 
 }
 
@@ -78,7 +146,7 @@ void tsdfMap::initSurface() {
     surface_.clear();
 }
 
-void tsdfMap::getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf) {
+void tsdfMap::getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf, std::unordered_map<VoxelKey, float, VoxelKeyHash>& updated_surface_map) {
     // Unique (x, y) columns touched by this scan, keyed with z = 0.
     std::unordered_set<VoxelKey, VoxelKeyHash> tsdf_xy;
     for (const auto& [key, voxel] : updated_tsdf) {
@@ -88,6 +156,7 @@ void tsdfMap::getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyH
     // Scan range in voxels: the full map height.
     const VoxelIndex z_min = -map_bounds_.z();
     const VoxelIndex z_max = map_bounds_.z() - 1;
+    updated_surface_map.clear();
 
     for (const auto& xy_key : tsdf_xy) {
         // Walk the column bottom-up through the full TSDF map. A surface lies
@@ -121,8 +190,9 @@ void tsdfMap::getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyH
 
         if (found) {
             surface_[xy_key] = height;
+            updated_surface_map[xy_key] = height;
         } else {
-            surface_.erase(xy_key); // Column re-observed with no surface left.
+            // surface_.erase(xy_key); // Column re-observed with no surface left.
         }
     }
 
