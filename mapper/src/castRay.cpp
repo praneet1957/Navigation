@@ -11,6 +11,7 @@ CastRay::CastRay(){
     max_voxel_length_ = std::pow(2,octree_depth_-1);
     #if MAPPER_BACKEND==1
         truncation_distance_ = params_->getTruncationDistance();
+        tsdf_weight_ = params_->getTsdfMeasurementWeight();
     #endif
 }
 
@@ -71,11 +72,12 @@ void CastRay::castRay(const Point3D& sensor_origin, const Point3D& measured_endp
                         const float distance = std::min(sdf, truncation_distance_);
                         // Several rays can cross the same voxel in one scan: fuse
                         // each sample rather than dropping all but the first.
-                        const float weight = params_->getTsdfMeasurementWeight();
-                        auto [it, inserted] = voxel_map["tsdf"].try_emplace(
-                            curr_key, curr_key, weight, distance);
+                        auto& tsdf = voxel_map["tsdf"];
+                        float max_weight = params_->getTsdfMaxWeight();
+                        auto [it, inserted] = tsdf.try_emplace(
+                            curr_key, curr_key, tsdf_weight_, distance);
                         if (!inserted) {
-                            it->second.updateVoxel(distance, weight);
+                            it->second.updateVoxel(distance, tsdf_weight_, max_weight);
                         }
 
                         return true;

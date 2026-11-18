@@ -37,6 +37,7 @@ class CastRay {
        Vec3D map_bounds_;
        int octree_depth_;
        int max_voxel_length_;
+       float tsdf_weight_;
        std::shared_ptr<Parameter> params_;
        
 };
