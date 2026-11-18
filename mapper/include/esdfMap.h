@@ -49,12 +49,17 @@ class esdfMap : public Mapper {
         static std::shared_ptr<esdfMap> esdf_map_;
         CastRay cast_ray_;
         float resolution_ = 0.0f;
-        float truncation_distance_ = 0; 
+        float truncation_distance_ = 0;
+        float max_distance_ = 0.0f; // d_max: initial and reset value for free voxels.
         std::queue<VoxelKey> lower_queue_;
         std::queue<VoxelKey> raise_queue_;
         std::unordered_set<VoxelKey, VoxelKeyHash> lower_pending_;
         std::unordered_set<VoxelKey, VoxelKeyHash> raise_pending_;
         Eigen::Vector3i map_bounds_ ;
+        std::array<float, 3> step_cost_;
+        // Queue pops in the current update(), reset at the start of each call.
+        // std::size_t raise_pops_ = 0;
+        // std::size_t lower_pops_ = 0;
 
         void insertLower(const esdfVoxel& vox){
             if (lower_pending_.insert(vox).second) {

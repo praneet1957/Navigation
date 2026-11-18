@@ -9,8 +9,11 @@ std::shared_ptr<esdfMap> esdfMap::esdf_map_= nullptr;
 esdfMap::esdfMap(){
     params_               = Parameter::getInstance();
     truncation_distance_  = params_->getTruncationDistance();
-    resolution_           = params_->getResolution();
+    max_distance_         = params_->getEsdfMaxDistance();
+    resolution_          = params_->getResolution();
     map_bounds_           = (params_->getMapBounds()/ resolution_).cast<int>();
+    step_cost_            = { resolution_, std::sqrt(2.0f) * resolution_, std::sqrt(3.0f) * resolution_ };
+
 }
 
 void esdfMap::processPointCloud(const std::vector<Point3D>& point_cloud, const Transformation& world_T_sensor){
@@ -23,6 +26,8 @@ void esdfMap::update(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>
     profiler->start("esdfInitialize");
     lower_queue_ = std::queue<VoxelKey>();
     raise_queue_ = std::queue<VoxelKey>();
+    // raise_pops_ = 0;
+    // lower_pops_ = 0;
 
     for (const auto& [vox, tsdf] : tsdf_map){
         // std::cout << "Updating ESDF for voxel: (" << vox.getX() << ", " << vox.getY() << ", " << vox.getZ() << ") with TSDF distance: " << tsdf.getDistance() << std::endl;
@@ -41,7 +46,9 @@ void esdfMap::update(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>
             esdf.setFixedStatus(true);
             esdf.setParentDir(Eigen::Vector3i::Zero());
 
-            if (esdf.getDistance() > tsdf.getDistance() || !esdf.isObserved()){
+            if (std::abs(esdf.getDistance() - tsdf.getDistance()) < 0.005) continue;
+
+            if (esdf.getDistance() > tsdf.getDistance()  || !esdf.isObserved()){
                 esdf.setObservedStatus(true);
                 esdf.updateDistance(tsdf.getDistance());
                 insertLower(esdf);
@@ -58,12 +65,12 @@ void esdfMap::update(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>
                 // must be re-derived.
                 esdf.setFixedStatus(false);
                 esdf.setObservedStatus(true);
-                esdf.updateDistance(sign(tsdf.getDistance()) * truncation_distance_);
+                esdf.updateDistance(sign(tsdf.getDistance()) * max_distance_);
                 insertRaise(esdf);
 
             } else if (!esdf.isObserved()){
                 esdf.setObservedStatus(true);
-                esdf.updateDistance(sign(tsdf.getDistance()) * truncation_distance_);
+                esdf.updateDistance(sign(tsdf.getDistance()) * max_distance_);
                 esdf.setParentDir(Eigen::Vector3i::Zero());
                 insertNeighboursLower(esdf);
 
@@ -77,7 +84,9 @@ void esdfMap::update(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>
     profiler->start("esdfLowerQueue");
     processLowerQueue();
     profiler->stop("esdfLowerQueue");
-    // std::cout << "ESDF update complete. Total voxels: " << voxels_.size() << std::endl;
+    // std::cout << "ESDF pops: raise=" << raise_pops_ << " lower=" << lower_pops_
+    //           << " (updated tsdf=" << tsdf_map.size() << ", esdf voxels=" << voxels_.size() << ")"
+    //           << std::endl;
     
 
 #if BUILD_VISUALIZER
@@ -103,6 +112,7 @@ void esdfMap::processRaiseQueue(){
         const VoxelKey key = raise_queue_.front();
         raise_queue_.pop();
         raise_pending_.erase(key);
+        // ++raise_pops_;
         auto current = voxels_.find(key);
         if (current == voxels_.end()) continue;
         esdfVoxel& esdf = current->second;
@@ -110,7 +120,7 @@ void esdfMap::processRaiseQueue(){
         // A fixed voxel keeps its TSDF distance; it is only here so that the
         // voxels that derived their distance from it get invalidated below.
         if (!esdf.isFixed()) {
-            esdf.updateDistance(sign(esdf.getDistance()) * truncation_distance_);
+            esdf.updateDistance(sign(esdf.getDistance()) * max_distance_);
             esdf.setParentDir(Eigen::Vector3i::Zero());
         }
 
@@ -120,7 +130,7 @@ void esdfMap::processRaiseQueue(){
         for (const auto& [neigbor_vox, dir] : neighbors){
 
             auto neighbor = voxels_.find(neigbor_vox);
-            if (neighbor == voxels_.end() || !neighbor->second.isObserved() || neighbor->second.isFixed()) continue;
+            if (neighbor == voxels_.end()) continue;
             auto& neigbor_esdf_vox = neighbor->second;
 
             if(dir == -neigbor_esdf_vox.getParentDir()){
@@ -138,26 +148,30 @@ void esdfMap::processLowerQueue(){
         const VoxelKey key = lower_queue_.front();
         lower_queue_.pop();
         lower_pending_.erase(key);
+        // ++lower_pops_;
         auto current = voxels_.find(key);
         if (current == voxels_.end()) continue;
         esdfVoxel& esdf = current->second;
 
         std::vector<Neighbor> neighbors;
         esdf.getNeighbors(map_bounds_, neighbors);
+
         for (const auto& [neigbor_vox, dir] : neighbors){
 
             auto neighbor = voxels_.find(neigbor_vox);
             if (neighbor == voxels_.end() || !neighbor->second.isObserved() || neighbor->second.isFixed()) continue;
             auto& neigbor_esdf_vox = neighbor->second;
 
-            if((neigbor_esdf_vox.getDistance() > 0) && ((esdf.getDistance() + resolution_) < neigbor_esdf_vox.getDistance())){
-                neigbor_esdf_vox.updateDistance(esdf.getDistance() + resolution_);
-                neigbor_esdf_vox.setParentDir(dir);
+            const float dist = step_cost_[std::abs(dir.x()) + std::abs(dir.y()) + std::abs(dir.z()) - 1];
+
+            if((neigbor_esdf_vox.getDistance() > 0) && ((esdf.getDistance() + dist) < neigbor_esdf_vox.getDistance())){
+                neigbor_esdf_vox.updateDistance(esdf.getDistance() + dist);
+                neigbor_esdf_vox.setParentDir(-dir);
                 insertLower(neigbor_esdf_vox);
 
-            } else if ((neigbor_esdf_vox.getDistance() < 0) && ((esdf.getDistance() - resolution_) > neigbor_esdf_vox.getDistance())) {
-                neigbor_esdf_vox.updateDistance(esdf.getDistance() - resolution_);
-                neigbor_esdf_vox.setParentDir(dir);
+            } else if ((neigbor_esdf_vox.getDistance() < 0) && ((esdf.getDistance() - dist) > neigbor_esdf_vox.getDistance())) {
+                neigbor_esdf_vox.updateDistance(esdf.getDistance() - dist);
+                neigbor_esdf_vox.setParentDir(-dir);
                 insertLower(neigbor_esdf_vox);
             }
         }
