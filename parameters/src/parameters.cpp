@@ -85,6 +85,14 @@ void Parameter::loadFromYAML(const std::string& filename) {
             throw std::runtime_error("Invalid TSDF settings: values must be finite and positive, "
                                      "and measurement_weight must not exceed max_weight");
         }
+        const auto esdf = config["esdf"];
+        if (esdf) {
+            esdf_max_distance_ = esdf["max_distance_m"].as<float>(2.0f);
+        }
+        if (!std::isfinite(esdf_max_distance_) || esdf_max_distance_ < tsdf_truncation_distance_) {
+            throw std::runtime_error("Invalid ESDF settings: max_distance_m must be finite and "
+                                     "at least tsdf.truncation_distance_m");
+        }
         const auto elevation = config["elevation"];
         if (elevation) {
             mahalonobis_distance_threshold_ =

@@ -38,6 +38,9 @@ class Parameter {
 
         float getTsdfMaxWeight() const { return tsdf_max_weight_; }
 
+        // Largest distance the ESDF propagates to (voxblox d_max); farther voxels read as this value.
+        float getEsdfMaxDistance() const { return esdf_max_distance_; }
+
         Vec3D getStep() const { return step_; }
 
         int getOctreeDepth() const { return octree_depth_; }
@@ -129,6 +132,8 @@ class Parameter {
         float tsdf_truncation_distance_ = 0.2f;
         float tsdf_measurement_weight_ = 1.0f;
         float tsdf_max_weight_ = 100.0f;
+
+        float esdf_max_distance_ = 2.0f;
 
         float max_traversal_height_ = 0.5f;
         float min_obstacle_distance_ = 0.5f;
