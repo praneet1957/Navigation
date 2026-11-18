@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 3.11)
 project(robot_mapping)
 
+# Default to an optimised build; an empty build type compiles with -O0.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel)
+endif()
+message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
+
 option(BUILD_VISUALIZER "Build ROS marker visualization" ON)
 
 set(MAPPER_BACKEND "0" CACHE STRING "Mapper backend: 0=occupancy, 1=TSDF")
