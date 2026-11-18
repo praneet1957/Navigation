@@ -23,7 +23,7 @@ class tsdfVoxel : public VoxelKey {
         float getDistance() const { return distance; }
         float getWeight() const { return weight; }
 
-        void updateVoxel(const float& observed_tsdf, const float& observed_weight) ;
+        void updateVoxel(const float& observed_tsdf, const float& observed_weight, const float& max_weight) ;
 
         // Overwrite the distance without fusing, e.g. to force known-free space.
         void setDistance(const float d) { distance = d; }

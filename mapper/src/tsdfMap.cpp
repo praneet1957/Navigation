@@ -109,6 +109,7 @@ void tsdfMap::processPointCloud(const std::vector<Point3D>& point_cloud, const T
 void tsdfMap::update(std::unordered_map<std::string, TsdfVoxelMap>& voxel_map, std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf_voxel_map ){
     // Lets assume linear tape off for now;
     updated_tsdf_voxel_map.clear();
+    float max_weight = params_->getTsdfMaxWeight();
 
     for(const auto& [key, sample] : voxel_map["tsdf"]){
         // sample holds this scan's fused distance and its accumulated weight
@@ -124,7 +125,7 @@ void tsdfMap::update(std::unordered_map<std::string, TsdfVoxelMap>& voxel_map, s
         if (it == voxels_.end()){
             voxels_[key] = tsdfVoxel(key, weight, sdf);
         } else {
-            it->second.updateVoxel(sdf, weight);
+            it->second.updateVoxel(sdf, weight, max_weight);
         }
         updated_tsdf_voxel_map[key] = voxels_.at(key);
     }
@@ -148,28 +149,29 @@ void tsdfMap::initSurface() {
 
 void tsdfMap::getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf, std::unordered_map<VoxelKey, float, VoxelKeyHash>& updated_surface_map) {
     // Unique (x, y) columns touched by this scan, keyed with z = 0.
-    std::unordered_set<VoxelKey, VoxelKeyHash> tsdf_xy;
+    std::unordered_map<VoxelKey, std::pair<VoxelIndex, VoxelIndex>, VoxelKeyHash> columns_updated;
+
     for (const auto& [key, voxel] : updated_tsdf) {
-        tsdf_xy.insert(VoxelKey(key.getX(), key.getY(), 0));
-    }   
+        auto [it, inserted] = columns_updated.try_emplace(VoxelKey(key.getX(), key.getY(), 0), key.getZ(), key.getZ());
+        if (!inserted) {
+            it->second.first = std::min(it->second.first, key.getZ());
+            it->second.second = std::max(it->second.second, key.getZ());
+        }
+    }
 
     // Scan range in voxels: the full map height.
-    const VoxelIndex z_min = -map_bounds_.z();
-    const VoxelIndex z_max = map_bounds_.z() - 1;
+    const VoxelIndex z_map_min = -map_bounds_.z();
+    const VoxelIndex z_map_max = map_bounds_.z() - 1;
     updated_surface_map.clear();
 
-    for (const auto& xy_key : tsdf_xy) {
-        // Walk the column bottom-up through the full TSDF map. A surface lies
-        // between vertically adjacent observed voxels where the distance goes
-        // from negative (behind the surface) at z-1 to non-negative at z.
-        // Later (higher) crossings overwrite earlier ones, so the highest
-        // crossing in the column wins.
-        bool found = false;
-        float height = 0.0f;
+    for (const auto& [xy_key, z_range] : columns_updated) {
+        
+        bool found      = false;
+        float height    = 0.0f;
         bool have_below = false;
-        float d_below = 0.0f;
-
-        for (VoxelIndex z = z_min; z <= z_max; ++z) {
+        float d_below   = 0.0f;
+        
+        for (VoxelIndex z = z_range.first ; z <= z_range.second; ++z) {
             auto it = voxels_.find(VoxelKey(xy_key.getX(), xy_key.getY(), z));
             if (it == voxels_.end()) {
                 have_below = false; // Unobserved gap: no crossing across it.
@@ -183,6 +185,7 @@ void tsdfMap::getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyH
                 const float t = d_below / (d_below - d); // in (0, 1]
                 height = z_below_center + t * resolution_;
                 found = true;
+                break;
             }
             d_below = d;
             have_below = true;
