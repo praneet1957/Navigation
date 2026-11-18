@@ -9,7 +9,7 @@ topics:
 # Map dimensions and resolution. Bounds are half-extents in meters;
 # center_voxels is expressed in voxel indices.
 map:
-  resolution: 0.05
+  resolution: 0.10 # Voxblox (IROS 2017) real-time setting; was 0.05.
   range: 5.0
   octree_depth: 9
   center_voxels: [0, 0, 0]
@@ -24,9 +24,12 @@ occupancy:
   log_odds_occupied: 0.85
 
 tsdf:
-  truncation_distance_m: 0.2 # Distance around the surface, in meters.
+  truncation_distance_m: 0.4 # Distance around the surface, in meters. Voxblox uses 4 x voxel size; was 0.2.
   measurement_weight: 1.0 # Confidence assigned to each valid observation.
   max_weight: 100.0 # Cap on accumulated voxel confidence.
+
+esdf:
+  max_distance_m: 2.0 # Voxblox d_max: distances are propagated up to this, farther voxels read as it. Must be >= truncation.
 
 elevation:
   mahalanobis_distance_threshold: 2.5 # Dimensionless.
