@@ -25,6 +25,7 @@ if(BUILD_VISUALIZER)
 endif()
 add_subdirectory(mapper)
 add_subdirectory(planner)
+add_subdirectory(controller)
 add_subdirectory(navigation)
 
 add_executable(robot_mapping main.cpp)
