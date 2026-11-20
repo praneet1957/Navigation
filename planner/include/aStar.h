@@ -49,13 +49,15 @@ class AStar : public BasePlanner {
 
         int heuristic(const VoxelKey& a, const VoxelKey& b);
 
-        int computeEdgeScore(const std::unordered_map<VoxelKey, std::pair<float,float>, VoxelKeyHash>& map, const VoxelKey& current, const VoxelKey& neighbor, const bool neighbor_not_visited);
+        int computeEdgeScore(const std::unordered_map<VoxelKey, std::pair<float,float>, VoxelKeyHash>& map, const VoxelKey& current, const VoxelKey& neighbor, const bool neighbor_not_visited, const bool current_not_in_map);
 
         std::shared_ptr<Parameter> params_;
 
         float resolution_            = 0.1f; 
         float max_traversal_height_  = 0.5f;
         float min_obstacle_distance_ = 0.5f;
+        // Cells closer than this to an obstacle pay a clearance cost in the edge score.
+        float clearance_margin_      = 0.5f;
         float height_weight_            = 1.0f; // Weight for height difference in edge score
         float distance_weight_          = 1.0f; // Weight for distance in edge score
         float neighbor_distance_weight_ = 1.0f; // Weight for neighbor distance in edge score
