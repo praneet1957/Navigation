@@ -23,8 +23,7 @@ Visualizer::Visualizer() : node_(Comm::getInstance()) {
     surface_ = node_->create_publisher<Marker>(prefix + "/elevation", qos);
     tsdf_ = node_->create_publisher<Marker>(prefix + "/tsdf", qos);
     esdf_ = node_->create_publisher<Marker>(prefix + "/esdf", qos);
-    global_path_ = node_->create_publisher<nav_msgs::msg::Path>(prefix + "/global_path", qos);
-}
+    global_path_ = node_->create_publisher<nav_msgs::msg::Path>(prefix + "/global_path", qos);}
 
 Visualizer::Marker Visualizer::makeMarker(
     const std_msgs::msg::Header& header, const char* ns) const {
@@ -162,10 +161,10 @@ void Visualizer::publishPendingTsdf(const std::vector<TsdfMarkerVoxel>& voxels) 
     std::lock_guard<std::mutex> lock(occupancy_mutex_);
     const auto now = std::chrono::steady_clock::now();
     if (mapping_header_.frame_id.empty() || now - last_tsdf_publish_ < publish_period_) return;
-    const auto count = publishTsdf(voxels, mapping_header_);
-    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
-        "TSDF markers: %zu of %zu voxels within |sdf| < %.3f m, frame '%s'",
-        count, voxels.size(), truncation_, mapping_header_.frame_id.c_str());
+    [[maybe_unused]] const auto count = publishTsdf(voxels, mapping_header_);
+    // RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
+    //     "TSDF markers: %zu of %zu voxels within |sdf| < %.3f m, frame '%s'",
+    //     count, voxels.size(), truncation_, mapping_header_.frame_id.c_str());
     last_tsdf_publish_ = now;
 }
 
@@ -213,10 +212,10 @@ void Visualizer::publishPendingEsdf(const std::vector<EsdfMarkerVoxel>& voxels) 
     std::lock_guard<std::mutex> lock(occupancy_mutex_);
     const auto now = std::chrono::steady_clock::now();
     if (mapping_header_.frame_id.empty() || now - last_esdf_publish_ < publish_period_) return;
-    const auto count = publishEsdf(voxels, mapping_header_);
-    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
-        "ESDF markers: %zu voxels within |distance| <= %.3f m, frame '%s'",
-        count, truncation_, mapping_header_.frame_id.c_str());
+    [[maybe_unused]] const auto count = publishEsdf(voxels, mapping_header_);
+    // RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
+    //     "ESDF markers: %zu voxels within |distance| <= %.3f m, frame '%s'",
+    //     count, truncation_, mapping_header_.frame_id.c_str());
     last_esdf_publish_ = now;
 }
 
@@ -224,9 +223,9 @@ void Visualizer::publishPendingSurface(const std::vector<Point3D>& surface) {
     std::lock_guard<std::mutex> lock(occupancy_mutex_);
     const auto now = std::chrono::steady_clock::now();
     if (mapping_header_.frame_id.empty() || now - last_surface_publish_ < publish_period_) return;
-    const auto count = publishSurface(surface, mapping_header_);
-    RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
-        "Surface markers: %zu columns, frame '%s'",
-        count, mapping_header_.frame_id.c_str());
+    [[maybe_unused]] const auto count = publishSurface(surface, mapping_header_);
+    // RCLCPP_INFO_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
+    //     "Surface markers: %zu columns, frame '%s'",
+    //     count, mapping_header_.frame_id.c_str());
     last_surface_publish_ = now;
 }
