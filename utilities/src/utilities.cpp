@@ -52,6 +52,24 @@ void pointCloudToVector(const sensor_msgs::msg::PointCloud2::ConstSharedPtr& clo
 
 
 
+void odometryToTwist(
+    const nav_msgs::msg::Odometry::ConstSharedPtr& odom,
+    Twist& twist)
+{
+    if (!odom) {
+        throw std::runtime_error("Odometry message is null");
+    }
+
+    const auto& linear  = odom->twist.twist.linear;
+    const auto& angular = odom->twist.twist.angular;
+    twist << static_cast<float>(linear.x),  static_cast<float>(linear.y),  static_cast<float>(linear.z),
+             static_cast<float>(angular.x), static_cast<float>(angular.y), static_cast<float>(angular.z);
+
+    if (!twist.allFinite()) {
+        throw std::runtime_error("Invalid odometry twist");
+    }
+}
+
 void odometryToPose(
     const nav_msgs::msg::Odometry::ConstSharedPtr& odom,
     Transformation& transform)
