@@ -171,7 +171,7 @@ void tsdfMap::getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyH
         bool have_below = false;
         float d_below   = 0.0f;
         
-        for (VoxelIndex z = z_range.first ; z <= z_range.second; ++z) {
+        for (VoxelIndex z = z_range.first - 1 ; z <= z_range.second; ++z) {
             auto it = voxels_.find(VoxelKey(xy_key.getX(), xy_key.getY(), z));
             if (it == voxels_.end()) {
                 have_below = false; // Unobserved gap: no crossing across it.

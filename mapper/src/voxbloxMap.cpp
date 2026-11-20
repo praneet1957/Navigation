@@ -41,9 +41,7 @@ void voxbloxMap::processPointCloud(const std::vector<Point3D>& point_cloud, cons
     profiler_->stop("updateTSDFSurfaceMap");
 
     profiler_->start("updateESDFMap");
-    std::cout << "Updating ESDF map with " << updated_tsdf_voxel_map.size() << " voxels." << std::endl;
     esdf_map_->update(updated_tsdf_voxel_map);
-    std::cout << "ESDF map updated." << std::endl;
     profiler_->stop("updateESDFMap");
 
     profiler_->start("updateESDFSurfaceMap");

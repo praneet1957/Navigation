@@ -184,8 +184,6 @@ void esdfMap::getSurface(const std::unordered_map<VoxelKey, float, VoxelKeyHash>
     int robot_height_in_voxels = static_cast<int>(params_->getRobotHeight() / resolution_);
     
     for (const auto& [key, height] : updated_tsdf_surface_map){
-        auto it = voxels_.find(key);
-        if (it == voxels_.end()) continue;
         int z_voxel =  height / resolution_;
         float distance = 10000.0f; 
 
@@ -193,7 +191,7 @@ void esdfMap::getSurface(const std::unordered_map<VoxelKey, float, VoxelKeyHash>
             VoxelKey robot_voxel(key.getX(), key.getY(), z);
             auto robot_it = voxels_.find(robot_voxel);
             if (robot_it == voxels_.end()) continue;
-            if (robot_it->second.getParentDir() == Eigen::Vector3i(0,0,-1)) continue; 
+            if (robot_it->second.getParentDir()[2] == -1) continue; 
             distance = std::min(distance, robot_it->second.getDistance());  
         }
 
