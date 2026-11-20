@@ -45,6 +45,8 @@ void Parameter::loadFromYAML(const std::string& filename) {
         pointcloud_topic_ = topics["points"].as<std::string>();
         octree_topic_ = topics["octree"].as<std::string>();
         goal_topic_ = topics["goal"].as<std::string>("/goal_pose");
+        cmd_vel_topic_ = topics["cmd_vel"].as<std::string>("/cmd_vel");
+        cmd_vel_frame_ = topics["cmd_vel_frame"].as<std::string>("base_footprint");
 
         const auto& map = config["map"];
         resolution_ = map["resolution"].as<float>();
@@ -172,6 +174,45 @@ void Parameter::loadFromYAML(const std::string& filename) {
         goal_publish_interval_sec_ = navigation["goal_publish_interval_sec"].as<double>(1.0);
         if (!std::isfinite(goal_publish_interval_sec_) || goal_publish_interval_sec_ < 0.0) {
             throw std::runtime_error("Goal publish interval must be finite and non-negative");
+        }
+
+        replan_period_sec_ = navigation["replan_period_sec"].as<double>(replan_period_sec_);
+        if (!std::isfinite(replan_period_sec_) || replan_period_sec_ <= 0.0) {
+            throw std::runtime_error("Replan period must be positive");
+        }
+
+        controller_period_ms_ = navigation["controller_period_ms"].as<int>(100);
+        if (controller_period_ms_ <= 0) {
+            throw std::runtime_error("Controller period must be positive");
+        }
+
+        const auto controller = config["controller"];
+        if (controller) {
+            const auto dwa = controller["dwa"];
+            if (dwa) {
+                min_linear_vel_              = dwa["min_linear_vel"].as<float>(min_linear_vel_);
+                max_linear_vel_              = dwa["max_linear_vel"].as<float>(max_linear_vel_);
+                max_angular_vel_             = dwa["max_angular_vel"].as<float>(max_angular_vel_);
+                max_linear_accel_            = dwa["max_linear_accel"].as<float>(max_linear_accel_);
+                max_angular_accel_           = dwa["max_angular_accel"].as<float>(max_angular_accel_);
+                linear_velocity_resolution_  = dwa["linear_velocity_resolution"].as<float>(linear_velocity_resolution_);
+                angular_velocity_resolution_ = dwa["angular_velocity_resolution"].as<float>(angular_velocity_resolution_);
+                dwa_planning_horizon_        = dwa["planning_horizon_sec"].as<float>(dwa_planning_horizon_);
+                goal_achieved_threshold_     = dwa["goal_achieved_threshold_m"].as<float>(goal_achieved_threshold_);
+                lookahead_distance_          = dwa["lookahead_distance_m"].as<float>(lookahead_distance_);
+                heading_cost_                = dwa["heading_cost"].as<float>(heading_cost_);
+                distance_cost_               = dwa["distance_cost"].as<float>(distance_cost_);
+                forward_cost_                = dwa["forward_cost"].as<float>(forward_cost_);
+            }
+        }
+        if (!(min_linear_vel_ <= max_linear_vel_) || !(max_angular_vel_ > 0.0f) ||
+            !(max_linear_accel_ > 0.0f) || !(max_angular_accel_ > 0.0f) ||
+            !(linear_velocity_resolution_ > 0.0f) || !(angular_velocity_resolution_ > 0.0f) ||
+            !(dwa_planning_horizon_ > 0.0f) || !(goal_achieved_threshold_ > 0.0f) ||
+            !(lookahead_distance_ > 0.0f) ||
+            !(heading_cost_ >= 0.0f) || !(distance_cost_ >= 0.0f) || !(forward_cost_ >= 0.0f)) {
+            throw std::runtime_error("Invalid DWA controller settings: limits, resolutions, horizon and "
+                                     "goal threshold must be positive, costs non-negative");
         }
 
         visualizer_period_ms_ = config["visualizer"]["period_ms"].as<int>(2000);

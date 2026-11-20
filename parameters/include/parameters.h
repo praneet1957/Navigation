@@ -28,6 +28,10 @@ class Parameter {
 
         std::string getGoalTopic() const { return goal_topic_; }
 
+        std::string getCmdVelTopic() const { return cmd_vel_topic_; }
+
+        std::string getCmdVelFrame() const { return cmd_vel_frame_; }
+
         float getResolution() const { return resolution_; }
 
         float getRange() const { return range_; }
@@ -95,6 +99,37 @@ class Parameter {
 
         float getAStarNeighborDistanceWeight() const { return a_star_neighbor_distance_weight_; }
 
+        int getControllerPeriodMs() const { return controller_period_ms_; }
+
+        // DWA controller. Velocities in m/s and rad/s, accelerations in m/s^2 and rad/s^2.
+        float getMinLinearVel() const { return min_linear_vel_; }
+
+        float getMaxLinearVel() const { return max_linear_vel_; }
+
+        float getMaxAngularVel() const { return max_angular_vel_; }
+
+        float getMaxLinearAccel() const { return max_linear_accel_; }
+
+        float getMaxAngularAccel() const { return max_angular_accel_; }
+
+        float getLinearVelocityResolution() const { return linear_velocity_resolution_; }
+
+        float getAngularVelocityResolution() const { return angular_velocity_resolution_; }
+
+        float getDWAPlanningHorizon() const { return dwa_planning_horizon_; }
+
+        float getGoalAchievedThreshold() const { return goal_achieved_threshold_; }
+
+        float getLookaheadDistance() const { return lookahead_distance_; }
+
+        double getReplanPeriodSec() const { return replan_period_sec_; }
+
+        float getHeadingCost() const { return heading_cost_; }
+
+        float getDistanceCost() const { return distance_cost_; }
+
+        float getForwardCost() const { return forward_cost_; }
+
 
     private:
         static std::shared_ptr<Parameter> params_;
@@ -103,6 +138,8 @@ class Parameter {
         std::string pointcloud_topic_;
         std::string octree_topic_;
         std::string goal_topic_ = "/goal_pose";
+        std::string cmd_vel_topic_ = "/cmd_vel";
+        std::string cmd_vel_frame_ = "base_footprint";
         std::string comm_config_file_;
         float resolution_;
         float range_;
@@ -140,6 +177,24 @@ class Parameter {
         float a_star_height_weight_ = 1.0f;
         float a_star_distance_weight_ = 1.0f;
         float a_star_neighbor_distance_weight_ = 1.0f;
+
+        int controller_period_ms_ = 100;
+
+        // Defaults: TurtleBot3 Waffle limits.
+        float min_linear_vel_ = 0.0f;
+        float max_linear_vel_ = 0.26f;
+        float max_angular_vel_ = 1.82f;
+        float max_linear_accel_ = 2.5f;
+        float max_angular_accel_ = 3.2f;
+        float linear_velocity_resolution_ = 0.02f;
+        float angular_velocity_resolution_ = 0.1f;
+        float dwa_planning_horizon_ = 1.5f;
+        float goal_achieved_threshold_ = 0.15f;
+        float lookahead_distance_ = 0.6f;
+        double replan_period_sec_ = 5.0;
+        float heading_cost_ = 1.0f;
+        float distance_cost_ = 1.0f;
+        float forward_cost_ = 1.0f;
 
         void loadParameters();
 
