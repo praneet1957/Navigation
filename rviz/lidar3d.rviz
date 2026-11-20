@@ -4,6 +4,7 @@ Panels:
     Name: Displays
     Property Tree Widget:
       Expanded:
+        - /Global Options1
         - /Status1
         - /Octree1
         - /RobotModel1
@@ -34,8 +35,8 @@ Visualization Manager:
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
-        Max Value: 1.2921092510223389
-        Min Value: -0.15475085377693176
+        Max Value: 1.4251195192337036
+        Min Value: -0.023414522409439087
         Value: true
       Axis: Z
       Channel Name: intensity
@@ -68,14 +69,14 @@ Visualization Manager:
       Enabled: true
       Name: Octree
       Namespaces:
-        {}
+        elevation_surface: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
         Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: ""
+        Value: /mapping/octree/elevation
       Value: true
     - Alpha: 1
       Class: rviz_default_plugins/RobotModel
@@ -185,7 +186,7 @@ Visualization Manager:
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
-    Fixed Frame: base_scan
+    Fixed Frame: odom
     Frame Rate: 30
   Name: root
   Tools:
