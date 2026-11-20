@@ -10,6 +10,7 @@
 #include <nav_msgs/msg/odometry.hpp>
 #include <sensor_msgs/msg/imu.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
+#include <geometry_msgs/msg/twist_stamped.hpp>
 #include "parameters.h"
 #include "utilities.h"
 
@@ -34,7 +35,14 @@ public:
 
     geometry_msgs::msg::PoseStamped::ConstSharedPtr getGoal() const;
 
+    // Body-frame command: linear x (m/s) and yaw rate (rad/s).
+    void publishVelocity(float linear_velocity, float angular_velocity);
+
 private:
+    rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr cmd_vel_pub_;
+
+    void startPublishers();
+
     rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr pointcloud_sub_;
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometry_sub_;
     rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_sub_;

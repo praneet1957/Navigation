@@ -10,6 +10,22 @@ Comm::Comm() : rclcpp::Node("comm") {
 void Comm::init() {
     parameters_ = Parameter::getInstance();
     startSubscriptions();
+    startPublishers();
+}
+
+void Comm::startPublishers() {
+    // Reliable, depth 1: only the latest command matters, but it must not be dropped.
+    cmd_vel_pub_ = create_publisher<geometry_msgs::msg::TwistStamped>(
+        parameters_->getCmdVelTopic(), rclcpp::QoS(1).reliable());
+}
+
+void Comm::publishVelocity(float linear_velocity, float angular_velocity) {
+    geometry_msgs::msg::TwistStamped msg;
+    msg.header.stamp = now();
+    msg.header.frame_id = parameters_->getCmdVelFrame();
+    msg.twist.linear.x  = linear_velocity;
+    msg.twist.angular.z = angular_velocity;
+    cmd_vel_pub_->publish(msg);
 }
 
 void Comm::startSubscriptions() {
