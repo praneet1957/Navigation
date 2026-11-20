@@ -33,7 +33,10 @@ Navigator::Navigator() {
     flg_run_planner_ = true;
     planner_thread_ = std::thread(&Navigator::runPlanner, this);
 #endif
-
+    controller_ = DWAController::getInstance();
+    // Set the flag before starting the thread, or the loop can see false and exit at once.
+    flg_run_controller_ = true;
+    control_thread_ = std::thread(&Navigator::runController, this);
 }
 
 Navigator::~Navigator() {
@@ -41,6 +44,7 @@ Navigator::~Navigator() {
         std::lock_guard<std::mutex> lock(stop_mutex_);
         flg_run_mapper_.store(false);
         flg_run_planner_.store(false);
+        flg_run_controller_.store(false);
     }
     stop_cv_.notify_all();
     if (mapper_thread_.joinable()) {
@@ -49,6 +53,11 @@ Navigator::~Navigator() {
     if (planner_thread_.joinable()) {
         planner_thread_.join();
     }
+    if (control_thread_.joinable()) {
+        control_thread_.join();
+    }
+    // Leave the robot stopped rather than holding the last command.
+    comm_->publishVelocity(0.0f, 0.0f);
 
 }
 
@@ -61,6 +70,7 @@ bool Navigator::waitForStop(int period_ms) {
 void Navigator::runMapper() {
     std::vector<Point3D> points;
     Transformation world_T_robot;
+    Twist robot_twist;
 
     while (flg_run_mapper_.load()) {
         try {
@@ -84,6 +94,7 @@ void Navigator::runMapper() {
             profiler_->start("odometryToPose");
             odometryToPose(odometry, world_T_robot);
             profiler_->stop("odometryToPose");
+            odometryToTwist(odometry, robot_twist);   
 
             Transformation world_T_lidar = world_T_robot * robot_T_lidar_;
             
@@ -178,8 +189,15 @@ void Navigator::runPlanner(){
 #endif
             }
 
-            if(planner_->planPath(surface_map, start_position, goal_position_, flg_new_goal)){
+            profiler_->start("planPath");
+            const bool plan_found = planner_->planPath(surface_map, start_position, goal_position_, flg_new_goal);
+            profiler_->stop("planPath");
+            if (plan_found) {
                 planner_->getPath(path);
+                {
+                    std::unique_lock<std::mutex> lk(controller_mutex_);
+                    controller_->setPath(path, surface_map);
+                }
             } else {
                 path.clear(); // Publish an empty path so RViz drops the stale one.
             }
@@ -206,7 +224,44 @@ void Navigator::runPlanner(){
                                  "Planning update failed with an unknown error");
         }
     }
+}
 
+
+void Navigator::runController(){
+    Transformation world_T_robot;
+    Twist robot_twist;
+    float v;
+    float w;
+
+    while (flg_run_controller_){
+        try {
+            std::this_thread::sleep_for(std::chrono::milliseconds(params_->getControllerPeriodMs()));
+            auto odometry = comm_->getOdometry();
+
+            if (!odometry) {
+                RCLCPP_WARN_THROTTLE(comm_->get_logger(), *comm_->get_clock(), 5000,
+                                     "Controller waiting for odometry");
+                continue;
+            }
+
+            // Pose and twist come from the same message, so they're time-consistent.
+            odometryToPose(odometry, world_T_robot);
+            odometryToTwist(odometry, robot_twist);   
+
+            profiler_->start("computeControl");
+            controller_->computeControl(world_T_robot, robot_twist);
+            profiler_->stop("computeControl");
+
+
+            controller_->getCommands(v, w);
+
+            comm_->publishVelocity(v, w);
+
+        } catch (const std::exception& e) {
+            RCLCPP_WARN_THROTTLE(comm_->get_logger(), *comm_->get_clock(), 5000,
+                                 "Control update failed: %s", e.what());
+        }
+    }
 }
 
 
