@@ -12,7 +12,7 @@ struct UniCycleMotionModel {
 
     float sigma_xy    = 0.01f;  //    position model error (slip)
     float sigma_theta = 0.01f;  //    heading model error
-    float sigma_alpha = 2.0f;   //    angular acceleration noise 
+    float sigma_alpha = 0.2f;   //    angular acceleration noise 
     float sigma_a     = 0.5f;   //    linear acceleration noise 
 };
 
