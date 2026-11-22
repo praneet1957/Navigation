@@ -9,8 +9,11 @@ Comm::Comm() : rclcpp::Node("comm") {
 
 void Comm::init() {
     parameters_ = Parameter::getInstance();
+    // odom_buffer_.set_capacity(parameters_->getOdomBufferSize());   
+    estimator_ = EKF::getInstance();
     startSubscriptions();
     startPublishers();
+
 }
 
 void Comm::startPublishers() {
@@ -45,6 +48,11 @@ void Comm::startSubscriptions() {
             imuCallback(imu);
         });
 
+    joint_states_sub_ = create_subscription<sensor_msgs::msg::JointState>( parameters_->getJointStatesTopic(), rclcpp::SensorDataQoS(),
+        [this](sensor_msgs::msg::JointState::ConstSharedPtr joint_states) {
+            jointStatesCallback(joint_states);
+        });
+
     goal_sub_ = create_subscription<geometry_msgs::msg::PoseStamped>( parameters_->getGoalTopic(), rclcpp::SensorDataQoS(),
         [this](geometry_msgs::msg::PoseStamped::ConstSharedPtr goal) {
             goalCallback(goal);
@@ -61,8 +69,17 @@ void Comm::pointCloudCallback(sensor_msgs::msg::PointCloud2::ConstSharedPtr clou
 
 void Comm::odometryCallback(nav_msgs::msg::Odometry::ConstSharedPtr odom) {
     // Implement odometry callback logic here
-    std::lock_guard<std::mutex> lock(odometry_mutex_);
-    odometry_ = odom;
+    {
+        std::lock_guard<std::mutex> lock(odometry_mutex_);
+        odometry_ = odom;
+    }
+    Transformation world_T_robot;
+    Twist twist;
+    odometryToPose(odom, world_T_robot);
+    odometryToTwist(odom, twist);
+    const double t = rclcpp::Time(odom->header.stamp).seconds();
+    estimator_->processOdometry(world_T_robot, twist, t );
+    // odom_buffer_.push_back(odom);
     // std::cout << "Received odometry with position: (" << odom->pose.pose.position.x << ", "
             //   << odom->pose.pose.position.y << ", " << odom->pose.pose.position.z << ")" << std::endl;
 }
@@ -70,11 +87,46 @@ void Comm::odometryCallback(nav_msgs::msg::Odometry::ConstSharedPtr odom) {
 
 void Comm::imuCallback(sensor_msgs::msg::Imu::ConstSharedPtr imu) {
     // Implement IMU callback logic here
-    std::lock_guard<std::mutex> lock(imu_mutex_);
-    imu_ = imu;
+    {
+        std::lock_guard<std::mutex> lock(imu_mutex_);
+        imu_ = imu;
+    }
+
+    // Gyro yaw rate (rad/s, body z) drives the EKF predict + IMU update at 200 Hz.
+    const float wz = static_cast<float>(imu->angular_velocity.z);
+    if (!std::isfinite(wz)) return;
+
+    // Sensor stamp (sim time), not arrival time.
+    const double t = rclcpp::Time(imu->header.stamp).seconds();
+    estimator_->processImu(wz, t);
     // std::cout << "Received IMU with orientation: (" << imu->orientation.x << ", "
             //   << imu->orientation.y << ", " << imu->orientation.z << ", "
             //   << imu->orientation.w << ")" << std::endl;
+}
+
+void Comm::jointStatesCallback(sensor_msgs::msg::JointState::ConstSharedPtr joint_states) {
+    // Look the wheels up by name: the joint order in the message is not guaranteed.
+    int left = -1;
+    int right = -1;
+    for (std::size_t i = 0; i < joint_states->name.size(); ++i) {
+        if (joint_states->name[i] == parameters_->getLeftWheelJoint())  left  = static_cast<int>(i);
+        if (joint_states->name[i] == parameters_->getRightWheelJoint()) right = static_cast<int>(i);
+    }
+
+    const int n_vel = static_cast<int>(joint_states->velocity.size());
+    if (left < 0 || right < 0 || left >= n_vel || right >= n_vel) {
+        RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+            "joint_states is missing wheel velocities for '%s' / '%s'",
+            parameters_->getLeftWheelJoint().c_str(), parameters_->getRightWheelJoint().c_str());
+        return;
+    }
+
+    const float wl = static_cast<float>(joint_states->velocity[left]);
+    const float wr = static_cast<float>(joint_states->velocity[right]);
+    if (!std::isfinite(wl) || !std::isfinite(wr)) return;
+
+    const double t = rclcpp::Time(joint_states->header.stamp).seconds();
+    estimator_->processWheelEncoders(wr, wl, t);
 }
 
 void Comm::goalCallback(geometry_msgs::msg::PoseStamped::ConstSharedPtr goal) {
@@ -98,3 +150,36 @@ geometry_msgs::msg::PoseStamped::ConstSharedPtr Comm::getGoal() const {
     std::lock_guard<std::mutex> lock(goal_mutex_);
     return goal_;
 }
+
+// bool Comm::getPoseAt(const rclcpp::Time& t, Transformation& world_T_robot) const {
+//     std::lock_guard<std::mutex> lock(odometry_mutex_);
+//     auto it = std::find_if(odom_buffer_.begin(), odom_buffer_.end(),
+//         [&](const auto& m) { 
+//             return rclcpp::Time(m->header.stamp) >= t; 
+//         }
+//     );
+
+//     if (it == odom_buffer_.end() || it == odom_buffer_.begin()) return false; 
+
+//     const auto& m0 = *std::prev(it);
+//     const auto& m1 = *it;
+
+//     const double t0 = rclcpp::Time(m0->header.stamp).seconds();
+//     const double t1 = rclcpp::Time(m1->header.stamp).seconds();
+//     const float a = static_cast<float>((t.seconds() - t0) / std::max(t1 - t0, 1e-9));
+
+//     Transformation world_T_robot_0, world_T_robot_1;
+//     odometryToPose(m0, world_T_robot_0);
+//     odometryToPose(m1, world_T_robot_1);
+
+//     // Rotation: slerp between the two orientations. Translation: linear.
+//     const Eigen::Quaternionf q0(Eigen::Matrix3f(world_T_robot_0.block<3,3>(0,0)));
+//     const Eigen::Quaternionf q1(Eigen::Matrix3f(world_T_robot_1.block<3,3>(0,0)));
+
+//     world_T_robot = Transformation::Identity();
+//     world_T_robot.block<3,3>(0,0) = q0.slerp(a, q1).toRotationMatrix();
+//     world_T_robot.block<3,1>(0,3) = (1.0f - a) * world_T_robot_0.block<3,1>(0,3)
+//                                 +         a  * world_T_robot_1.block<3,1>(0,3);
+//     return true;
+
+// }

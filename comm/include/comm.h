@@ -4,15 +4,18 @@
 #include <string>
 #include <memory>
 #include <mutex>
+#include <deque>
 
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/joint_state.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include "parameters.h"
 #include "utilities.h"
+#include "EKF.h"
 
 class Comm : public rclcpp::Node {
 public:
@@ -38,6 +41,8 @@ public:
     // Body-frame command: linear x (m/s) and yaw rate (rad/s).
     void publishVelocity(float linear_velocity, float angular_velocity);
 
+    // bool getPoseAt(const rclcpp::Time& t, Transformation& world_T_robot) const;
+
 private:
     rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr cmd_vel_pub_;
 
@@ -46,6 +51,7 @@ private:
     rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr pointcloud_sub_;
     rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odometry_sub_;
     rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_sub_;
+    rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr joint_states_sub_;
     rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr goal_sub_;
 
     mutable std::mutex pointcloud_mutex_;
@@ -58,6 +64,10 @@ private:
     geometry_msgs::msg::PoseStamped::ConstSharedPtr goal_;
     std::shared_ptr<Parameter> parameters_;
     static std::shared_ptr<Comm> comm_instance_;
+    std::shared_ptr<Estimator> estimator_;
+
+    // Capacity is set from comm.yaml (topics.odom_buffer_size) in init().
+    // boost::circular_buffer<nav_msgs::msg::Odometry::ConstSharedPtr> odom_buffer_;
 
     void init();
 
@@ -67,7 +77,12 @@ private:
 
     void imuCallback(sensor_msgs::msg::Imu::ConstSharedPtr imu);
 
+    // Forwards the left/right wheel speeds (rad/s) to the estimator as encoder measurements.
+    void jointStatesCallback(sensor_msgs::msg::JointState::ConstSharedPtr joint_states);
+
     void goalCallback(geometry_msgs::msg::PoseStamped::ConstSharedPtr goal);
+
+
 };
 
 #endif 
