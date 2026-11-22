@@ -124,7 +124,8 @@ void Navigator::runMapper() {
 #if BUILD_VISUALIZER
                 std_msgs::msg::Header header;
                 header.stamp = pointcloud->header.stamp;
-                header.frame_id = "odom";
+                // The map is built from EKF poses, so it lives in the corrected frame.
+                header.frame_id = params_->getCorrectedOdomFrame();
                 Visualizer::getInstance().setMappingHeader(header);
 #endif
                 profiler_->start("processPointCloud");
@@ -256,6 +257,9 @@ void Navigator::runController(){
                 std::cout<<"Odometry not present"<<std::endl;
                 continue;
             }
+
+            // EKF estimate -> /odom_corrected + TF odom_corrected -> odom, for RViz.
+            comm_->publishCorrectedOdometry(world_T_robot, robot_twist, odometry);
 
             // Pose and twist come from the same message, so they're time-consistent.
             // odometryToPose(odometry, world_T_robot);
