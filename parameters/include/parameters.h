@@ -22,6 +22,12 @@ class Parameter {
 
         std::string getIMUTopic() const { return imu_topic_; }
 
+        std::string getJointStatesTopic() const { return joint_states_topic_; }
+
+        std::string getLeftWheelJoint() const { return left_wheel_joint_; }
+
+        std::string getRightWheelJoint() const { return right_wheel_joint_; }
+
         std::string getPointCloudTopic() const { return pointcloud_topic_; }
 
         std::string getOctreeTopic() const { return octree_topic_; }
@@ -31,6 +37,9 @@ class Parameter {
         std::string getCmdVelTopic() const { return cmd_vel_topic_; }
 
         std::string getCmdVelFrame() const { return cmd_vel_frame_; }
+
+        // Odometry messages kept for looking up the pose at a point cloud's timestamp.
+        int getOdomBufferSize() const { return odom_buffer_size_; }
 
         float getResolution() const { return resolution_; }
 
@@ -135,11 +144,15 @@ class Parameter {
         static std::shared_ptr<Parameter> params_;
         std::string odometry_topic_;
         std::string imu_topic_;
+        std::string joint_states_topic_ = "/joint_states";
+        std::string left_wheel_joint_ = "wheel_left_joint";
+        std::string right_wheel_joint_ = "wheel_right_joint";
         std::string pointcloud_topic_;
         std::string octree_topic_;
         std::string goal_topic_ = "/goal_pose";
         std::string cmd_vel_topic_ = "/cmd_vel";
         std::string cmd_vel_frame_ = "base_footprint";
+        int odom_buffer_size_ = 60;
         std::string comm_config_file_;
         float resolution_;
         float range_;

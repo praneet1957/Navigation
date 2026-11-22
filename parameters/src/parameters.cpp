@@ -42,11 +42,19 @@ void Parameter::loadFromYAML(const std::string& filename) {
         const auto& topics = config["topics"];
         odometry_topic_ = topics["odometry"].as<std::string>();
         imu_topic_ = topics["imu"].as<std::string>();
+        joint_states_topic_ = topics["joint_states"].as<std::string>(joint_states_topic_);
+        left_wheel_joint_ = topics["left_wheel_joint"].as<std::string>(left_wheel_joint_);
+        right_wheel_joint_ = topics["right_wheel_joint"].as<std::string>(right_wheel_joint_);
         pointcloud_topic_ = topics["points"].as<std::string>();
         octree_topic_ = topics["octree"].as<std::string>();
         goal_topic_ = topics["goal"].as<std::string>("/goal_pose");
         cmd_vel_topic_ = topics["cmd_vel"].as<std::string>("/cmd_vel");
         cmd_vel_frame_ = topics["cmd_vel_frame"].as<std::string>("base_footprint");
+        odom_buffer_size_ = topics["odom_buffer_size"].as<int>(odom_buffer_size_);
+        if (odom_buffer_size_ < 2) {
+            // Interpolation needs a message on each side of the cloud stamp.
+            throw std::runtime_error("odom_buffer_size must be at least 2");
+        }
 
         const auto& map = config["map"];
         resolution_ = map["resolution"].as<float>();
