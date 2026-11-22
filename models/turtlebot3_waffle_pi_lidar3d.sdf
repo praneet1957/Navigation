@@ -539,7 +539,6 @@
 
     <!-- Ground-truth odometry (true pose from the simulator, no wheel slip) for checking odom drift.
          Own TF topic so it doesn't conflict with the DiffDrive odom -> base_footprint on /tf. -->
-    <!--
     <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
       <odom_frame>odom</odom_frame>
       <robot_base_frame>base_footprint</robot_base_frame>
@@ -548,7 +547,6 @@
       <tf_topic>/ground_truth/tf</tf_topic>
       <dimensions>2</dimensions>
     </plugin>
-    -->
 
     <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
       <topic>joint_states</topic>
