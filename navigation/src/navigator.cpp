@@ -3,6 +3,7 @@
 Navigator::Navigator() {
     params_ = Parameter::getInstance();
     comm_ = Comm::getInstance();
+    estimator_ = EKF::getInstance();
 
 #if MAPPER_BACKEND==0
     mapper_ = OccupancyMap::getInstance();
@@ -37,6 +38,7 @@ Navigator::Navigator() {
     // Set the flag before starting the thread, or the loop can see false and exit at once.
     flg_run_controller_ = true;
     control_thread_ = std::thread(&Navigator::runController, this);
+
 }
 
 Navigator::~Navigator() {
@@ -79,22 +81,30 @@ void Navigator::runMapper() {
                 break;
             }
 
-            auto odometry = comm_->getOdometry();
+            // auto odometry = comm_->getOdometry();
             auto pointcloud = comm_->getPointCloud();
-            if (!odometry || !pointcloud) {
-                RCLCPP_WARN_THROTTLE(
-                    comm_->get_logger(), *comm_->get_clock(), 5000,
-                    "Waiting for %s%s",
-                    odometry ? "" : "odometry",
-                    (!odometry && !pointcloud) ? " and point cloud" :
-                    (pointcloud ? "" : "point cloud"));
+            // if (!odometry || !pointcloud) {
+            //     RCLCPP_WARN_THROTTLE(
+            //         comm_->get_logger(), *comm_->get_clock(), 5000,
+            //         "Waiting for %s%s",
+            //         odometry ? "" : "odometry",
+            //         (!odometry && !pointcloud) ? " and point cloud" :
+            //         (pointcloud ? "" : "point cloud"));
+            //     continue;
+            // }
+
+            if (!pointcloud) {
+                RCLCPP_WARN_THROTTLE(comm_->get_logger(), *comm_->get_clock(), 5000,
+                                     "Waiting for point cloud");
                 continue;
             }
 
             profiler_->start("odometryToPose");
-            odometryToPose(odometry, world_T_robot);
+            if(!estimator_->getPoseAt(world_T_robot, rclcpp::Time(pointcloud->header.stamp).seconds())){
+                std::cout<<"Odometry not present"<<std::endl;
+                continue;
+            }
             profiler_->stop("odometryToPose");
-            odometryToTwist(odometry, robot_twist);   
 
             Transformation world_T_lidar = world_T_robot * robot_T_lidar_;
             
@@ -114,7 +124,7 @@ void Navigator::runMapper() {
 #if BUILD_VISUALIZER
                 std_msgs::msg::Header header;
                 header.stamp = pointcloud->header.stamp;
-                header.frame_id = odometry->header.frame_id;
+                header.frame_id = "odom";
                 Visualizer::getInstance().setMappingHeader(header);
 #endif
                 profiler_->start("processPointCloud");
@@ -145,6 +155,7 @@ void Navigator::runPlanner(){
     Point3D goal_position_;
     Quaternion goal_attitude_;
     Transformation world_T_robot;
+    Twist robot_twist;
     std::unordered_map<VoxelKey, std::pair<float,float>, VoxelKeyHash> surface_map;
     std::vector<VoxelKey> path;
 
@@ -160,14 +171,11 @@ void Navigator::runPlanner(){
                 continue;
             }
 
-            auto odometry = comm_->getOdometry();
-            if (!odometry) {
-                RCLCPP_WARN_THROTTLE(
-                    comm_->get_logger(), *comm_->get_clock(), 5000,
-                    "Waiting for odometry to plan from");
+            if (!estimator_->getLatest(world_T_robot, robot_twist)){
+                std::cout<<"Odometry not present"<<std::endl;
                 continue;
             }
-            odometryToPose(odometry, world_T_robot);
+
             const Point3D start_position = world_T_robot.block<3, 1>(0, 3);
 
             const double goal_stamp_sec = rclcpp::Time(goal->header.stamp).seconds();
@@ -244,9 +252,14 @@ void Navigator::runController(){
                 continue;
             }
 
+            if (!estimator_->getLatest(world_T_robot, robot_twist)){
+                std::cout<<"Odometry not present"<<std::endl;
+                continue;
+            }
+
             // Pose and twist come from the same message, so they're time-consistent.
-            odometryToPose(odometry, world_T_robot);
-            odometryToTwist(odometry, robot_twist);   
+            // odometryToPose(odometry, world_T_robot);
+            // odometryToTwist(odometry, robot_twist);   
 
             profiler_->start("computeControl");
             controller_->computeControl(world_T_robot, robot_twist);

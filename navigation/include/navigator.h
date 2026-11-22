@@ -20,6 +20,7 @@
 #include <mutex>
 #include <condition_variable>
 #include "aStar.h"
+#include "EKF.h"
 
 
 class Navigator {
@@ -42,6 +43,7 @@ class Navigator {
         std::shared_ptr<Mapper> mapper_;
         std::shared_ptr<AStar> planner_;
         std::shared_ptr<BaseController> controller_;
+        std::shared_ptr<Estimator> estimator_;
 #if MAPPER_BACKEND == 1
         std::shared_ptr<voxbloxMap> voxblox_map_;
 #endif
