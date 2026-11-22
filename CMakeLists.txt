@@ -19,6 +19,7 @@ message(STATUS "Mapper backend: ${MAPPER_BACKEND}")
 
 add_subdirectory(utilities)
 add_subdirectory(parameters)
+add_subdirectory(estimator)
 add_subdirectory(comm)
 if(BUILD_VISUALIZER)
     add_subdirectory(visualizer)

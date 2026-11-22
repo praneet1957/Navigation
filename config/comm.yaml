@@ -2,11 +2,15 @@
 topics:
   odometry: /odom
   imu: /imu
+  joint_states: /joint_states # sensor_msgs/JointState; wheel speeds feed the EKF encoder update.
+  left_wheel_joint: wheel_left_joint # Joint names are matched by name, not by index.
+  right_wheel_joint: wheel_right_joint
   points: /lidar/points
   octree: /mapping/octree
   goal: /goal_pose # RViz "2D Goal Pose" tool.
   cmd_vel: /cmd_vel # geometry_msgs/TwistStamped; the TB3 Jazzy Gazebo bridge expects the stamped type.
   cmd_vel_frame: base_footprint # header.frame_id of the velocity command (robot body frame).
+  odom_buffer_size: 600 # Odometry messages kept to look up the pose at each cloud's stamp; 60 ≈ 2 s at 30 Hz.
 
 # Map dimensions and resolution. Bounds are half-extents in meters;
 # center_voxels is expressed in voxel indices.
@@ -72,7 +76,7 @@ controller:
   dwa:
     min_linear_vel: 0.0 # m/s. Set negative to allow reversing.
     max_linear_vel: 0.26 # m/s.
-    max_angular_vel: 1.82 # rad/s; the window is symmetric, [-max, max].
+    max_angular_vel: 0.5 # rad/s; the window is symmetric, [-max, max].
     max_linear_accel: 2.5 # m/s^2.
     max_angular_accel: 3.2 # rad/s^2.
     linear_velocity_resolution: 0.02 # m/s between linear velocity samples.
