@@ -13,6 +13,8 @@
 #include <sensor_msgs/msg/joint_state.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
+#include <geometry_msgs/msg/transform_stamped.hpp>
+#include <tf2_ros/transform_broadcaster.h>
 #include "parameters.h"
 #include "utilities.h"
 #include "EKF.h"
@@ -41,10 +43,18 @@ public:
     // Body-frame command: linear x (m/s) and yaw rate (rad/s).
     void publishVelocity(float linear_velocity, float angular_velocity);
 
+    // Publishes the EKF estimate on /odom_corrected and broadcasts TF odom_corrected -> odom,
+    // computed from the EKF pose and the wheel-odometry pose, so the robot model in RViz
+    // (odom -> base_footprint from Gazebo) lands at the EKF pose.
+    void publishCorrectedOdometry(const Transformation& world_T_robot, const Twist& robot_twist,
+                                  const nav_msgs::msg::Odometry::ConstSharedPtr& wheel_odometry);
+
     // bool getPoseAt(const rclcpp::Time& t, Transformation& world_T_robot) const;
 
 private:
     rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr cmd_vel_pub_;
+    rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_corrected_pub_;
+    std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
 
     void startPublishers();
 

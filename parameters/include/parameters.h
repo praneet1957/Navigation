@@ -38,6 +38,10 @@ class Parameter {
 
         std::string getCmdVelFrame() const { return cmd_vel_frame_; }
 
+        std::string getCorrectedOdomTopic() const { return corrected_odom_topic_; }
+
+        std::string getCorrectedOdomFrame() const { return corrected_odom_frame_; }
+
         // Odometry messages kept for looking up the pose at a point cloud's timestamp.
         int getOdomBufferSize() const { return odom_buffer_size_; }
 
@@ -152,6 +156,8 @@ class Parameter {
         std::string goal_topic_ = "/goal_pose";
         std::string cmd_vel_topic_ = "/cmd_vel";
         std::string cmd_vel_frame_ = "base_footprint";
+        std::string corrected_odom_topic_ = "/odom_corrected";
+        std::string corrected_odom_frame_ = "odom_corrected";
         int odom_buffer_size_ = 60;
         std::string comm_config_file_;
         float resolution_;

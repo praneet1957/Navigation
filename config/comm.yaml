@@ -10,6 +10,8 @@ topics:
   goal: /goal_pose # RViz "2D Goal Pose" tool.
   cmd_vel: /cmd_vel # geometry_msgs/TwistStamped; the TB3 Jazzy Gazebo bridge expects the stamped type.
   cmd_vel_frame: base_footprint # header.frame_id of the velocity command (robot body frame).
+  odom_corrected: /odom_corrected # EKF pose/twist as nav_msgs/Odometry.
+  odom_corrected_frame: odom_corrected # EKF world frame; TF odom_corrected -> odom is broadcast so RViz can use it as Fixed Frame.
   odom_buffer_size: 600 # Odometry messages kept to look up the pose at each cloud's stamp; 60 ≈ 2 s at 30 Hz.
 
 # Map dimensions and resolution. Bounds are half-extents in meters;

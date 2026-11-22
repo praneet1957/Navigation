@@ -20,6 +20,58 @@ void Comm::startPublishers() {
     // Reliable, depth 1: only the latest command matters, but it must not be dropped.
     cmd_vel_pub_ = create_publisher<geometry_msgs::msg::TwistStamped>(
         parameters_->getCmdVelTopic(), rclcpp::QoS(1).reliable());
+    odom_corrected_pub_ = create_publisher<nav_msgs::msg::Odometry>(
+        parameters_->getCorrectedOdomTopic(), rclcpp::QoS(10));
+    tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
+}
+
+void Comm::publishCorrectedOdometry(const Transformation& world_T_robot, const Twist& robot_twist,
+                                    const nav_msgs::msg::Odometry::ConstSharedPtr& wheel_odometry) {
+    if (!wheel_odometry) return;
+    const auto stamp = wheel_odometry->header.stamp;
+    const Eigen::Quaternionf q(Eigen::Matrix3f(world_T_robot.block<3, 3>(0, 0)));
+
+    nav_msgs::msg::Odometry msg;
+    msg.header.stamp = stamp;
+    msg.header.frame_id = parameters_->getCorrectedOdomFrame();
+    msg.child_frame_id = wheel_odometry->child_frame_id;
+    msg.pose.pose.position.x = world_T_robot(0, 3);
+    msg.pose.pose.position.y = world_T_robot(1, 3);
+    msg.pose.pose.position.z = world_T_robot(2, 3);
+    msg.pose.pose.orientation.x = q.x();
+    msg.pose.pose.orientation.y = q.y();
+    msg.pose.pose.orientation.z = q.z();
+    msg.pose.pose.orientation.w = q.w();
+    msg.twist.twist.linear.x  = robot_twist(0);
+    msg.twist.twist.linear.y  = robot_twist(1);
+    msg.twist.twist.linear.z  = robot_twist(2);
+    msg.twist.twist.angular.x = robot_twist(3);
+    msg.twist.twist.angular.y = robot_twist(4);
+    msg.twist.twist.angular.z = robot_twist(5);
+    odom_corrected_pub_->publish(msg);
+
+    // corrected_T_odom = corrected_T_robot * (odom_T_robot)^-1
+    Transformation odom_T_robot;
+    odometryToPose(wheel_odometry, odom_T_robot);
+    const Eigen::Matrix3f R_wheel = odom_T_robot.block<3, 3>(0, 0);
+    Transformation robot_T_odom = Transformation::Identity();
+    robot_T_odom.block<3, 3>(0, 0) = R_wheel.transpose();
+    robot_T_odom.block<3, 1>(0, 3) = -R_wheel.transpose() * odom_T_robot.block<3, 1>(0, 3);
+    const Transformation corrected_T_odom = world_T_robot * robot_T_odom;
+    const Eigen::Quaternionf qc(Eigen::Matrix3f(corrected_T_odom.block<3, 3>(0, 0)));
+
+    geometry_msgs::msg::TransformStamped tf;
+    tf.header.stamp = stamp;
+    tf.header.frame_id = parameters_->getCorrectedOdomFrame();
+    tf.child_frame_id = wheel_odometry->header.frame_id;   // "odom"
+    tf.transform.translation.x = corrected_T_odom(0, 3);
+    tf.transform.translation.y = corrected_T_odom(1, 3);
+    tf.transform.translation.z = corrected_T_odom(2, 3);
+    tf.transform.rotation.x = qc.x();
+    tf.transform.rotation.y = qc.y();
+    tf.transform.rotation.z = qc.z();
+    tf.transform.rotation.w = qc.w();
+    tf_broadcaster_->sendTransform(tf);
 }
 
 void Comm::publishVelocity(float linear_velocity, float angular_velocity) {

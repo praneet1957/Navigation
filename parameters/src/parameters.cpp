@@ -50,6 +50,8 @@ void Parameter::loadFromYAML(const std::string& filename) {
         goal_topic_ = topics["goal"].as<std::string>("/goal_pose");
         cmd_vel_topic_ = topics["cmd_vel"].as<std::string>("/cmd_vel");
         cmd_vel_frame_ = topics["cmd_vel_frame"].as<std::string>("base_footprint");
+        corrected_odom_topic_ = topics["odom_corrected"].as<std::string>(corrected_odom_topic_);
+        corrected_odom_frame_ = topics["odom_corrected_frame"].as<std::string>(corrected_odom_frame_);
         odom_buffer_size_ = topics["odom_buffer_size"].as<int>(odom_buffer_size_);
         if (odom_buffer_size_ < 2) {
             // Interpolation needs a message on each side of the cloud stamp.
