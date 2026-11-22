@@ -28,4 +28,7 @@
   <node pkg="ros_gz_bridge" exec="parameter_bridge" name="lidar_bridge" output="screen"
         args="/lidar/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"/>
   <node pkg="ros_gz_image" exec="image_bridge" name="rgb_bridge" args="/camera/image_raw"/>
+  <!-- Ground-truth odometry from the OdometryPublisher plugin, for comparing against /odom. -->
+  <node pkg="ros_gz_bridge" exec="parameter_bridge" name="ground_truth_bridge" output="screen"
+        args="/ground_truth/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"/>
 </launch>
