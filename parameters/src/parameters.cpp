@@ -225,6 +225,25 @@ void Parameter::loadFromYAML(const std::string& filename) {
                                      "goal threshold must be positive, costs non-negative");
         }
 
+        const auto scan_matcher = config["scan_matcher"];
+        if (scan_matcher) {
+            scan_match_max_iters_  = scan_matcher["max_iterations"].as<int>(scan_match_max_iters_);
+            scan_match_min_points_ = scan_matcher["min_points"].as<int>(scan_match_min_points_);
+            scan_match_damping_    = scan_matcher["damping"].as<float>(scan_match_damping_);
+            scan_match_convergence_translation_ =
+                scan_matcher["convergence_translation_m"].as<float>(scan_match_convergence_translation_);
+            scan_match_convergence_rotation_ =
+                scan_matcher["convergence_rotation_rad"].as<float>(scan_match_convergence_rotation_);
+        }
+        if (scan_match_max_iters_ <= 0 ||
+            scan_match_min_points_ < 6 || !(scan_match_damping_ >= 0.0f) ||
+            !(scan_match_convergence_translation_ > 0.0f) ||
+            !(scan_match_convergence_rotation_ > 0.0f)) {
+            throw std::runtime_error("Invalid scan matcher settings: iterations and "
+                                     "convergence thresholds must be positive, min_points >= 6, "
+                                     "damping non-negative");
+        }
+
         visualizer_period_ms_ = config["visualizer"]["period_ms"].as<int>(2000);
         if (visualizer_period_ms_ <= 0) {
             throw std::runtime_error("Visualizer period must be positive");

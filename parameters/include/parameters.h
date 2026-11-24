@@ -143,6 +143,17 @@ class Parameter {
 
         float getForwardCost() const { return forward_cost_; }
 
+        // Scan matcher (Gauss–Newton on the TSDF).
+        int getMaxItersScanMatch() const { return scan_match_max_iters_; }
+
+        int getMinPtsScanMatch() const { return scan_match_min_points_; }
+
+        float getDampingCoeffScanMatch() const { return scan_match_damping_; }
+
+        float getConvergenceTranslationScanMatch() const { return scan_match_convergence_translation_; }
+
+        float getConvergenceRotationScanMatch() const { return scan_match_convergence_rotation_; }
+
 
     private:
         static std::shared_ptr<Parameter> params_;
@@ -214,6 +225,12 @@ class Parameter {
         float heading_cost_ = 1.0f;
         float distance_cost_ = 1.0f;
         float forward_cost_ = 1.0f;
+
+        int scan_match_max_iters_ = 10;
+        int scan_match_min_points_ = 200;
+        float scan_match_damping_ = 1.0e-3f;
+        float scan_match_convergence_translation_ = 1.0e-3f;
+        float scan_match_convergence_rotation_ = 1.0e-3f;
 
         void loadParameters();
 

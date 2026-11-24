@@ -90,6 +90,14 @@ controller:
     distance_cost: 0.3 # Weight on obstacle clearance along the trajectory.
     forward_cost: 0.3 # Weight on forward speed.
 
+# Scan-to-map matching: Gauss–Newton on the TSDF (Bylow et al., RSS 2013), 6-DOF.
+scan_matcher:
+  max_iterations: 10 # Gauss–Newton iterations per scan.
+  min_points: 200 # Reject the match if fewer points land in observed TSDF voxels.
+  damping: 1.0e-3 # Added to the diagonal of A (Levenberg–Marquardt style) for weakly constrained directions.
+  convergence_translation_m: 1.0e-3 # Stop when the translation step is below this.
+  convergence_rotation_rad: 1.0e-3 # ...and the rotation step is below this.
+
 visualizer:
   period_ms: 2000 # Publish markers at 0.5 Hz, independently of mapping.
   history_depth: 1
