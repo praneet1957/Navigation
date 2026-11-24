@@ -211,3 +211,60 @@ void tsdfMap::getSurface(const std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyH
     Visualizer::getInstance().publishPendingSurface(surface_points);
 #endif
 }
+
+
+bool tsdfMap::getDistanceAndGradient(const Point3D& pt, float& distance, Vec3D& grad) const {
+    VoxelKey vox;
+    Point3D center;
+    vox.worldToVoxelKey(pt, resolution_);
+    vox.keyToCenter(center, resolution_);
+
+    const VoxelIndex x = vox.getX();
+    const VoxelIndex y = vox.getY();
+    const VoxelIndex z = vox.getZ();
+
+    const int u = (pt.x() >= center.x()) ? 1 : -1;
+    const int v = (pt.y() >= center.y()) ? 1 : -1;
+    const int w = (pt.z() >= center.z()) ? 1 : -1;
+
+    const Vec3D frac{std::abs(pt.x() - center.x()) / resolution_,
+                     std::abs(pt.y() - center.y()) / resolution_,
+                     std::abs(pt.z() - center.z()) / resolution_};
+
+    Eigen::Matrix2f C0;   
+    Eigen::Matrix2f D0;  
+    Eigen::Vector2f C1;   
+
+    for (int i : {0, v}) {
+        for (int j : {0, w}) {
+            const VoxelKey vox_0(x,     y + i, z + j);
+            const VoxelKey vox_1(x + u, y + i, z + j);
+
+            const auto tsdf_0 = voxels_.find(vox_0);
+            const auto tsdf_1 = voxels_.find(vox_1);
+            if (tsdf_0 == voxels_.end() || tsdf_1 == voxels_.end() ||
+                tsdf_0->second.getWeight() <= 0.0f || tsdf_1->second.getWeight() <= 0.0f) {
+                return false;
+            }
+
+            const float d0 = tsdf_0->second.getDistance();
+            const float d1 = tsdf_1->second.getDistance();
+            C0(std::abs(i), std::abs(j)) = (1.0f - frac[0]) * d0 + frac[0] * d1;
+            D0(std::abs(i), std::abs(j)) = d1 - d0;
+        }
+    }
+
+    C1[0] = C0(0, 0) * (1.0f - frac[1]) + C0(1, 0) * frac[1];
+    C1[1] = C0(0, 1) * (1.0f - frac[1]) + C0(1, 1) * frac[1];
+
+    distance = C1[0] * (1.0f - frac[2]) + C1[1] * frac[2];
+
+    const float dfz = C1[1] - C1[0];
+    const float dfy = (1.0f - frac[2]) * (C0(1, 0) - C0(0, 0))
+                    +         frac[2]  * (C0(1, 1) - C0(0, 1));
+    const float dfx = (1.0f - frac[2]) * ((1.0f - frac[1]) * D0(0, 0) + frac[1] * D0(1, 0))
+                    +         frac[2]  * ((1.0f - frac[1]) * D0(0, 1) + frac[1] * D0(1, 1));
+
+    grad = Vec3D(u * dfx, v * dfy, w * dfz) / resolution_;
+    return true;
+}

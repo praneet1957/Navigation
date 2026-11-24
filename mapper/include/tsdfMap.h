@@ -47,6 +47,10 @@ class tsdfMap : public Mapper {
         void clearRobotFootprint(const Transformation& world_T_sensor,
                                  std::unordered_map<VoxelKey, tsdfVoxel, VoxelKeyHash>& updated_tsdf_voxel_map);
 
+    
+        // Trilinear TSDF distance and its world-frame gradient at pt.
+        bool getDistanceAndGradient(const Point3D& pt, float& distance, Vec3D& grad) const;
+
     private:
         std::shared_ptr<Profiler> profiler_ = Profiler::getInstance();
         std::shared_ptr<Parameter> params_;
