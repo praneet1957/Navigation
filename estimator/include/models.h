@@ -34,6 +34,13 @@ struct ImuMeasurementModel {
     float sigma_imu   = 0.003f;
 };
 
+struct ScanMeasurementModel {
+    Eigen::Matrix<float, 3, 1> predict(const Eigen::Matrix<float, 5, 1>& x) const;
+    Eigen::Matrix<float, 3, 5> jacobian(const Eigen::Matrix<float, 5, 1>& x) const;
+    Eigen::Matrix<float, 3, 3> measurementNoise(const Eigen::Matrix<float, 3, 3>& cov ) const;
+
+};
+
 
 inline Eigen::Matrix<float, 5, 1> UniCycleMotionModel::propagate(const Eigen::Matrix<float, 5, 1>& x, const float dt) const {
     Eigen::Matrix<float, 5, 1> x_n;
@@ -119,6 +126,26 @@ inline Eigen::Matrix<float, 1, 1> ImuMeasurementModel::measurementNoise() const 
     return G;
 }
 
+inline Eigen::Matrix<float, 3, 1> ScanMeasurementModel::predict(const Eigen::Matrix<float, 5, 1>& x) const {
+    Eigen::Matrix<float, 3, 1> z;
+    z(0, 0) = x(0);
+    z(1, 0) = x(1);
+    z(2, 0) = x(2);
+    return z;
+}
+
+inline Eigen::Matrix<float, 3, 5> ScanMeasurementModel::jacobian(const Eigen::Matrix<float, 5, 1>& x) const {
+    Eigen::Matrix<float, 3, 5> H = Eigen::Matrix<float, 3, 5>::Zero();
+    H(0, 0) = 1;
+    H(1, 1) = 1;
+    H(2, 2) = 1;
+    return H;
+}
+
+inline Eigen::Matrix<float, 3, 3> ScanMeasurementModel::measurementNoise(const Eigen::Matrix<float, 3, 3>& cov) const {
+    Eigen::Matrix<float, 3, 3> G = Eigen::Matrix<float, 3, 3>::Zero();
+    return G;
+}
 
 
 #endif

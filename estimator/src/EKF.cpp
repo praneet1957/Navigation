@@ -65,6 +65,37 @@ void EKF::processOdometry(const Transformation& world_T_robot, const Twist& twis
     initialized_   = true;
 }
 
+void EKF::processScanMatching(const Transformation& world_T_robot, const Eigen::Matrix<float, 6, 6>& cov, const double& t_measured){
+    std::unique_lock<std::mutex> lk(m_ekf_);
+    if (!initialized_) { 
+        initialize(t_measured); 
+        return; 
+    }
+    const double dt = 0.0;
+    Transformation ekf_then, ekf_now;                    // ekf then is the time when scan match results actually came and ekf now is after imu and wheel odometry update
+    if (!getPoseAt(ekf_then, t_measured)) return;                 // t fell out of the history
+    ekf_now = history_.back().second.T; 
+    const Transformation scan_now = ekf_now * ekf_then.inverse() * world_T_robot;
+    
+    Eigen::Matrix<float, 3, 1> match_measured;
+    match_measured(0 ,0) = scan_now(0, 3);
+    match_measured(1 ,0) = scan_now(1, 3);
+    match_measured(2 ,0) = std::atan2(scan_now(1, 0), scan_now(0, 0));
+
+    //  R = the [x, y, yaw] block of the 6×6 matcher covariance (δ = ωx ωy ωz vx vy vz)
+    const int idx[3] = {3, 4, 2};
+    Eigen::Matrix<float, 3, 3> R;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) R(i, j) = cov(idx[i], idx[j]);
+
+
+    profiler_->start("ekfScanUpdate");
+    ekf_.update(scan_model_, match_measured, dt, R);
+    storeEstimate(t_last_stamp_);
+    profiler_->stop("ekfScanUpdate");
+
+}
+
 bool EKF::predictTo(const double& t) {
     const double dt = t - t_last_stamp_;
     if (dt < -0.01) return false;

@@ -31,6 +31,8 @@ class EKF : public Estimator {
 
         void processOdometry(const Transformation& world_T_robot, const Twist& twist, const double& t ) override;
 
+        void processScanMatching(const Transformation& world_T_robot, const Eigen::Matrix<float, 6, 6>& cov, const double& t_measured) override;
+
         static std::shared_ptr<Estimator> getInstance(){
             if (estimator_ == nullptr){
                 estimator_ = std::make_shared<EKF>();
@@ -44,6 +46,7 @@ class EKF : public Estimator {
         UniCycleMotionModel motion_model_;
         EncoderMeasurementModel encoder_model_;
         ImuMeasurementModel imu_model_;
+        ScanMeasurementModel scan_model_;
         std::shared_ptr<Parameter> params_;
         boost::circular_buffer<std::pair<double, estimate>> history_;
         bool initialized_ = false;

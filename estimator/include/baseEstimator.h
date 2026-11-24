@@ -24,6 +24,8 @@ class Estimator {
 
         virtual bool predictTo(const double& t)=0;
 
+        virtual void processScanMatching(const Transformation& world_T_robot, const Eigen::Matrix<float, 6, 6>& cov, const double& t_measured)=0;
+
 
     protected:
         static std::shared_ptr<Estimator> estimator_;
