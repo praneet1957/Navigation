@@ -21,6 +21,7 @@
 #include <condition_variable>
 #include "aStar.h"
 #include "EKF.h"
+#include "scanMatcher.h"
 
 
 class Navigator {
@@ -55,6 +56,7 @@ class Navigator {
         std::mutex mapper_mutex_;
         std::mutex controller_mutex_;
         std::condition_variable stop_cv_;
+        scanMatcher scan_localizer_;
 
         bool waitForStop(int period_ms);
         Voxel3D map_center_;

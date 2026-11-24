@@ -9,4 +9,4 @@ add_library(navigation src/navigator.cpp)
 target_include_directories(navigation PUBLIC include ../mapper/include)
 target_compile_definitions(navigation PUBLIC MAPPER_BACKEND=${MAPPER_BACKEND})
 target_link_libraries(navigation PUBLIC
-	utilities parameters comm mapper planner controller estimator)
+	utilities parameters comm mapper planner controller estimator localizer)

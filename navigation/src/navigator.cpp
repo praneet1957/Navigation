@@ -72,6 +72,8 @@ bool Navigator::waitForStop(int period_ms) {
 void Navigator::runMapper() {
     std::vector<Point3D> points;
     Transformation world_T_robot;
+    Transformation scan_transformation;
+    Eigen::Matrix<float, 6, 6> covariance;
     Twist robot_twist;
 
     while (flg_run_mapper_.load()) {
@@ -119,7 +121,17 @@ void Navigator::runMapper() {
                     params_->getPointCloudTopic().c_str());
                 continue;
             }
-            
+
+            // obtain scan match
+            profiler_->start("ScanMatching");
+            if (scan_localizer_.match(points, world_T_lidar, scan_transformation, covariance )){
+                scan_transformation = scan_transformation * robot_T_lidar_.inverse();
+                estimator_->processScanMatching(scan_transformation, covariance, rclcpp::Time(pointcloud->header.stamp).seconds());
+                if (estimator_->getPoseAt(world_T_robot, rclcpp::Time(pointcloud->header.stamp).seconds()))
+                    world_T_lidar = world_T_robot * robot_T_lidar_;
+            }
+            profiler_->stop("ScanMatching");
+
             {
 #if BUILD_VISUALIZER
                 std_msgs::msg::Header header;
@@ -129,10 +141,10 @@ void Navigator::runMapper() {
                 Visualizer::getInstance().setMappingHeader(header);
 #endif
                 profiler_->start("processPointCloud");
-        {
-                std::unique_lock<std::mutex> lock(mapper_mutex_);
-                mapper_->processPointCloud(points, world_T_lidar);
-        }
+                {
+                    std::unique_lock<std::mutex> lock(mapper_mutex_);
+                    mapper_->processPointCloud(points, world_T_lidar);
+                }
                 profiler_->stop("processPointCloud");
 
             }
