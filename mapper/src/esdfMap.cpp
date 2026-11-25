@@ -199,6 +199,21 @@ void esdfMap::getSurface(const std::unordered_map<VoxelKey, float, VoxelKeyHash>
         updated_esdf_surface_map[key] = std::make_pair(height, distance);
     }
 
+#if BUILD_VISUALIZER
+    // Elevation surface coloured by clearance. The marker is replaced on every publish, so send all.
+    std::vector<EsdfMarkerVoxel> cells;
+    cells.reserve(surface_.size());
+    for (const auto& [key, cell] : surface_) {
+        EsdfMarkerVoxel marker_cell;
+        marker_cell.center = Point3D((static_cast<float>(key.getX()) + 0.5f) * resolution_,
+                                     (static_cast<float>(key.getY()) + 0.5f) * resolution_,
+                                     cell.first);
+        marker_cell.distance = cell.second;
+        marker_cell.observed = cell.second < 10000.0f; // 10000 = no ESDF voxel found in the column.
+        cells.push_back(marker_cell);
+    }
+    Visualizer::getInstance().publishPendingEsdfSurface(cells);
+#endif
 }
 
 

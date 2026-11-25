@@ -44,6 +44,10 @@ public:
     void publishPendingTsdf(const std::vector<TsdfMarkerVoxel>& voxels);
     // 2.5D surface points (cell centre x, y; surface height z), throttled independently.
     void publishPendingSurface(const std::vector<Point3D>& surface);
+    // Elevation surface coloured by ESDF clearance (center.z = surface height), throttled.
+    void publishPendingEsdfSurface(const std::vector<EsdfMarkerVoxel>& cells);
+    std::size_t publishEsdfSurface(const std::vector<EsdfMarkerVoxel>& cells,
+                                  const std_msgs::msg::Header& header);
 
     std::size_t publishOccupancy(const std::vector<OccupancyMarkerVoxel>& voxels,
                                 const std_msgs::msg::Header& header);
@@ -66,7 +70,9 @@ private:
     static void publish(rclcpp::Publisher<Marker>& publisher, Marker& marker);
     // Retain the node for the lifetime of its publishers.
     std::shared_ptr<rclcpp::Node> node_;
-    rclcpp::Publisher<Marker>::SharedPtr occupied_, free_, tsdf_, esdf_, surface_;
+    rclcpp::Publisher<Marker>::SharedPtr occupied_, free_, tsdf_, esdf_, surface_, esdf_surface_;
+    float esdf_max_distance_ = 2.0f;
+    std::chrono::steady_clock::time_point last_esdf_surface_publish_{};
     rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr global_path_;
     float resolution_, truncation_;
     std::mutex occupancy_mutex_;

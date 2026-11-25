@@ -23,7 +23,10 @@ Visualizer::Visualizer() : node_(Comm::getInstance()) {
     surface_ = node_->create_publisher<Marker>(prefix + "/elevation", qos);
     tsdf_ = node_->create_publisher<Marker>(prefix + "/tsdf", qos);
     esdf_ = node_->create_publisher<Marker>(prefix + "/esdf", qos);
-    global_path_ = node_->create_publisher<nav_msgs::msg::Path>(prefix + "/global_path", qos);}
+    global_path_ = node_->create_publisher<nav_msgs::msg::Path>(prefix + "/global_path", qos);
+    esdf_surface_ = node_->create_publisher<Marker>(prefix + "/elevation_esdf", qos);
+    esdf_max_distance_ = params->getEsdfMaxDistance();
+}
 
 Visualizer::Marker Visualizer::makeMarker(
     const std_msgs::msg::Header& header, const char* ns) const {
@@ -217,6 +220,41 @@ void Visualizer::publishPendingEsdf(const std::vector<EsdfMarkerVoxel>& voxels) 
     //     "ESDF markers: %zu voxels within |distance| <= %.3f m, frame '%s'",
     //     count, truncation_, mapping_header_.frame_id.c_str());
     last_esdf_publish_ = now;
+}
+
+std::size_t Visualizer::publishEsdfSurface(
+    const std::vector<EsdfMarkerVoxel>& cells, const std_msgs::msg::Header& header) {
+    auto marker = makeMarker(header, "elevation_esdf");
+    marker.scale.z = 0.02;
+    marker.points.reserve(cells.size());
+    marker.colors.reserve(cells.size());
+    for (const auto& cell : cells) {
+        if (!cell.center.allFinite()) continue; // Keep points and colors aligned.
+        append(marker, cell.center);
+        std_msgs::msg::ColorRGBA color;
+        color.a = 1.0f;
+        if (!cell.observed || !std::isfinite(cell.distance) || cell.distance > esdf_max_distance_) {
+            // No ESDF voxel above this cell: grey.
+            color.r = color.g = color.b = 0.5f;
+        } else {
+            // Red (at or inside an obstacle) -> yellow -> green -> cyan -> blue (d_max or more).
+            const float t = std::clamp(cell.distance / esdf_max_distance_, 0.0f, 1.0f);
+            color.r = std::clamp(2.0f - 4.0f * t, 0.0f, 1.0f);
+            color.g = std::clamp(t < 0.5f ? 4.0f * t : 4.0f - 4.0f * t, 0.0f, 1.0f);
+            color.b = std::clamp(4.0f * t - 2.0f, 0.0f, 1.0f);
+        }
+        marker.colors.push_back(color);
+    }
+    publish(*esdf_surface_, marker);
+    return marker.points.size();
+}
+
+void Visualizer::publishPendingEsdfSurface(const std::vector<EsdfMarkerVoxel>& cells) {
+    std::lock_guard<std::mutex> lock(occupancy_mutex_);
+    const auto now = std::chrono::steady_clock::now();
+    if (mapping_header_.frame_id.empty() || now - last_esdf_surface_publish_ < publish_period_) return;
+    publishEsdfSurface(cells, mapping_header_);
+    last_esdf_surface_publish_ = now;
 }
 
 void Visualizer::publishPendingSurface(const std::vector<Point3D>& surface) {
