@@ -221,6 +221,7 @@ void Navigator::runPlanner(){
                 }
             } else {
                 path.clear(); // Publish an empty path so RViz drops the stale one.
+                controller_->stop();
             }
 
 #if BUILD_VISUALIZER
