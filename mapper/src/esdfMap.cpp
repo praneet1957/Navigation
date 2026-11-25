@@ -187,7 +187,7 @@ void esdfMap::getSurface(const std::unordered_map<VoxelKey, float, VoxelKeyHash>
         int z_voxel =  height / resolution_;
         float distance = 10000.0f; 
 
-        for (int z = z_voxel; z < z_voxel + robot_height_in_voxels; ++z) {
+        for (int z = z_voxel + 1; z < z_voxel + robot_height_in_voxels; ++z) {
             VoxelKey robot_voxel(key.getX(), key.getY(), z);
             auto robot_it = voxels_.find(robot_voxel);
             if (robot_it == voxels_.end()) continue;
