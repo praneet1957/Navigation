@@ -25,6 +25,8 @@ class BaseController{
 
         virtual void computeControl(const Transformation& world_T_robot, const Twist& robot_twist) = 0;
 
+        virtual void stop() = 0;
+
     protected:
         static std::shared_ptr<BaseController> controller_;
 };

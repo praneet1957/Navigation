@@ -48,6 +48,10 @@ class DWAController : public BaseController {
             angular_velocity = desired_angular_vel_;
         }
 
+        void stop() override {
+            goal_path_ = {};
+        }
+
     private:
         std::shared_ptr<Parameter> params_;
 
@@ -68,7 +72,9 @@ class DWAController : public BaseController {
                                        std::pair<float,float>& v_bound, std::pair<float,float>& w_bound,
                                        float& v_optimal, float& w_optimal);
 
-        void calculateCostFunction(const float& v, const float& min_distance, const float& heading, float& cost);
+        // alignment: cos of the current heading error to the target, clamped to [0, 1]; scales the speed reward.
+        void calculateCostFunction(const float& v, const float& min_distance, const float& heading,
+                                   const float& alignment, float& cost);
 
         void simulateTraj(float v_lin, float v_ang, float t_horizon, const Transformation& world_T_robot,
                           std::vector<Eigen::Vector3f>& traj);

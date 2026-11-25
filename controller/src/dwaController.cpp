@@ -115,6 +115,12 @@ bool DWAController::obtainOptimalVelocityPair(const SurfaceMap& surface_map, con
     Point3D goal_point;
     current_goal_.keyToCenter(goal_point, params_->getResolution());
 
+    // Alignment from the current pose (same for every sample): speed is only rewarded when the
+    // target is roughly ahead, so a target behind makes turning in place win over driving an arc.
+    const float yaw     = std::atan2(world_T_robot(1, 0), world_T_robot(0, 0));
+    const float bearing = std::atan2(goal_point.y() - world_T_robot(1, 3), goal_point.x() - world_T_robot(0, 3));
+    const float alignment = std::max(0.0f, std::cos(bearing - yaw));
+
     float v_opt    = 0.0f;
     float w_opt    = 0.0f;
     float cost_opt = std::numeric_limits<float>::lowest();   // we maximise, so start at the worst
@@ -144,7 +150,7 @@ bool DWAController::obtainOptimalVelocityPair(const SurfaceMap& surface_map, con
                                                    std::cos(angle_to_goal - end.z()));   // wrap to [-pi, pi]
             const float heading = std::abs(heading_error) / static_cast<float>(M_PI);
 
-            calculateCostFunction(v, d_min, heading, cost);
+            calculateCostFunction(v, d_min, heading, alignment, cost);
             if (cost > cost_opt){
                 cost_opt = cost;
                 v_opt    = v;
@@ -161,13 +167,14 @@ bool DWAController::obtainOptimalVelocityPair(const SurfaceMap& surface_map, con
 }
 
 
-void DWAController::calculateCostFunction(const float& v, const float& min_distance, const float& heading, float& cost){
+void DWAController::calculateCostFunction(const float& v, const float& min_distance, const float& heading,
+                                          const float& alignment, float& cost){
     // Maximised: every term is larger when better.
     // heading is 0 when facing the goal, so use (1 - heading) to reward facing it.
     // Each term is normalised to [0, 1] so the weights are comparable. Raw v (<= 0.26 m/s) was
     // too small to matter, and clearance beyond 0.5 m shouldn't keep paying off.
     const float clearance = std::min(min_distance, 0.5f) / 0.5f;
-    const float speed     = v / params_->getMaxLinearVel();
+    const float speed     = alignment * v / params_->getMaxLinearVel();
     cost =  distance_cost_ * clearance + heading_cost_ * (1.0f - heading) + forward_cost_ * speed ;
 }
 
