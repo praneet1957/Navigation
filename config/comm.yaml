@@ -59,12 +59,12 @@ robot:
   ground_clearance_m: 0.05 # Leave voxels this close to the ground untouched so the floor surface stays intact.
 
 planner:
-  max_traversal_height_m: 0.4 # Max surface height change between neighbouring cells, in meters.
-  min_obstacle_distance_m: 0.3 # Cells with ESDF distance below this are not traversable, in meters.
+  max_traversal_height_m: 0.2 # Max surface height change between neighbouring cells, in meters.
+  min_obstacle_distance_m: 0.15 # Cells with ESDF distance below this are not traversable, in meters.
   a_star:
     distance_weight: 1.0 # Weight on travelled distance in the edge cost.
-    height_weight: 0.25 # Weight on surface height change in the edge cost.
-    neighbor_distance_weight: 0.25 # Weight on the neighbour's ESDF distance in the edge cost.
+    height_weight: 0.5 # Weight on surface height change in the edge cost.
+    neighbor_distance_weight: 0.5 # Weight on the neighbour's ESDF distance in the edge cost.
 
 navigation:
   mapper_period_ms: 200
@@ -78,7 +78,7 @@ controller:
   dwa:
     min_linear_vel: 0.0 # m/s. Set negative to allow reversing.
     max_linear_vel: 0.26 # m/s.
-    max_angular_vel: 0.5 # rad/s; the window is symmetric, [-max, max].
+    max_angular_vel: 2.0 # rad/s; the window is symmetric, [-max, max].
     max_linear_accel: 2.5 # m/s^2.
     max_angular_accel: 3.2 # rad/s^2.
     linear_velocity_resolution: 0.02 # m/s between linear velocity samples.

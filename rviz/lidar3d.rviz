@@ -35,8 +35,8 @@ Visualization Manager:
     - Alpha: 1
       Autocompute Intensity Bounds: true
       Autocompute Value Bounds:
-        Max Value: 1.4251195192337036
-        Min Value: -0.023414522409439087
+        Max Value: 1.4204422235488892
+        Min Value: -0.02286095917224884
         Value: true
       Axis: Z
       Channel Name: intensity
@@ -44,7 +44,7 @@ Visualization Manager:
       Color: 255; 255; 255
       Color Transformer: AxisColor
       Decay Time: 0
-      Enabled: true
+      Enabled: false
       Invert Rainbow: false
       Max Color: 255; 255; 255
       Max Intensity: 4096
@@ -64,7 +64,7 @@ Visualization Manager:
         Value: /lidar/points
       Use Fixed Frame: true
       Use rainbow: true
-      Value: true
+      Value: false
     - Class: rviz_default_plugins/Marker
       Enabled: true
       Name: Octree
@@ -186,7 +186,7 @@ Visualization Manager:
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
-    Fixed Frame: odom
+    Fixed Frame: odom_corrected
     Frame Rate: 30
   Name: root
   Tools:
